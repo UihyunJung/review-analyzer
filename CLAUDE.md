@@ -53,9 +53,10 @@ npx prettier --check 'workers/**/*.{ts,js}'
 ## 파일 구조
 
 - `popup.html` + `src/js/ui.ts` — Popup (언어선택, 구독 상태, 결제 UI)
+- `welcome.html` + `src/js/welcome.ts` + `src/css/welcome.css` — 새 설치 시 한 번 열리는 안내 탭 (사용법 3단계 + 예시 장소 버튼, `SAMPLE_PLACE_URL`은 config.js)
 - `src/contents/modal.ts` + `src/css/modal.css` — Shadow DOM 모달 (분석 결과 + 히스토리 + 비교)
 - `src/contents/google-maps-review.ts` — Google Maps Content Script
-- `src/background.js` — Service Worker (구독 체크 + 분석 + 사용량 + 히스토리 + 비교)
+- `src/background.js` — Service Worker (구독 체크 + 분석 + 사용량 + 히스토리 + 비교 + 새 설치 시 안내 탭 열기)
 - `src/js/i18n.js` — 다국어 시스템
 - `src/js/config.js` — API URL, 상수, storage 키
 - `src/js/subscription.js` — checkout, restore(previousInstallId 이관), refreshStatus
@@ -68,6 +69,7 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - `workers/src/lib/gemini.ts` — Vercel 프록시 경유 Gemini 호출 + `GeminiError` 클래스
 - `workers/src/lib/error-mapping.ts` — status → errorCode 순수 함수 (테스트 대상)
 - `workers/src/lib/error-classify.ts` — 운영자 알림용 세부 분류 순수 함수 (error-mapping과 독립, 서로 import 금지)
+- `workers/src/lib/output-language.ts` — AI 출력이 요청 언어의 문자 체계인지 판정하는 순수 함수 (테스트 대상). analyze가 어긋난 결과를 감지해 최대 2회 재생성 (2026-12: ja 요청 + 한국어 리뷰에서 한국어로 답한 문제 대응)
 - `workers/src/lib/alert.ts` — Telegram 알림 (포맷 순수 함수 + RPC 판정 + 발송, fire-and-forget)
 - `workers/sql/error-monitoring.sql` — error_events/error_alert_state/RPC 마이그레이션 사본 (DB가 원본)
 - `workers/src/lib/premium.ts` — Pro 체크 (1분 캐시, skipCache 옵션)
