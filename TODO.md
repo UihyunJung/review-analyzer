@@ -1,79 +1,48 @@
-# TODO: v0.3.0 게시 배포 체크리스트
+# TODO
 
-## 현재 상태
-- **v0.2.0**: CWS 심사/게시 대기 중
-- **v0.3.0**: 코드 완료, main 머지됨, CWS zip 준비됨 (`place-review-analyzer.zip`)
-- **프로덕션 Workers**: v1/5/100으로 0.2.0 호환 배포 중 (Gemini 프록시 + migrate-usage 포함)
-- **dev Workers**: v2/3/50 배포 완료
+## 현재 상태 (2026-12-04)
+- **확장**: v0.3.3 게시 중, **v0.3.4 CWS 검토 대기 중** (안내 페이지, 모달 라벨 언어 수정, 예시 장소 한도 검사 건너뛰기)
+- **프로덕션 Workers**: 최신 (v2 / 무료 3회 / Pro 50회). 2026-12-04 배포 — 출력 언어 수정 + 언어 검사 재생성 + 예시 장소 사용량 면제
+- **dev Workers**: prod와 같은 코드
+- **툴체인**: 2026-10-28 일괄 업데이트(Vite 8 등) 후 첫 배포가 v0.3.4. 제출 전 수동 스모크 테스트 완료
 
-## v0.3.0 게시 확정 시 (순서 중요!)
+## 다음에 할 일
 
-### 1. Paddle 프로덕션 Price 생성
-- [ ] Paddle 프로덕션 대시보드에서 새 Price 생성
-  - Monthly: $5.99/mo
-  - Annual: $49.99/yr
-- [ ] 기존 Price ($3.99/$29.99) 아카이브 (기존 구독자는 유지됨)
+### v0.3.4 게시 후
+- [ ] 게시 2~4주 뒤 안내 페이지 효과 확인: `analysis_history`의 월별 신규 기기 수를 기준선과 비교
+  - 기준선: `usage` 기준 월 12~26대가 첫 분석 (2026-03~11). 11월은 12대
+  - 예시 장소 분석은 `usage`에 기록되지 않으므로(면제) **`analysis_history`의 기기 수로 볼 것**. 캐시 히트는 어디에도 남지 않아 하한값이다
+  - CWS 대시보드의 설치 수는 쓰지 말 것 — 2026-11 설치 791건 중 약 720건이 루마니아발 자동 설치(OS "기타", 페이지 조회 없음)로 실사용과 무관
+- [ ] 효과가 없으면 추가 안내 검토: 장소 페이지 첫 방문 시 버튼 말풍선, 검색 목록 화면 힌트
 
-### 2. paddle-extensions-backend 배포
-- [ ] `prices.js`에 새 Price ID 교체 (review_analyzer 앱)
-- [ ] Vercel 프로덕션 배포
-- [ ] `/api/gemini` 엔드포인트에 `GEMINI_API_KEY` 환경변수 확인 (이미 설정됨)
-
-### 3. Workers 프로덕션 재배포
-- [ ] `workers/wrangler.toml` 프로덕션 vars 변경:
-  ```
-  PROMPT_VERSION = "v2"
-  FREE_DAILY_LIMIT = "3"
-  PRO_DAILY_LIMIT = "50"
-  ```
-- [ ] 배포: `npx wrangler deploy -c workers/wrangler.toml`
-- [ ] 배포 후 확인: `curl -s "https://place-review-api.uihyun-jung.workers.dev/usage" -H "X-Device-ID: 00000000-0000-4000-8000-000000000001"` → limit=3 확인
-
-### 4. CWS v0.3.0 게시
-- [ ] CWS에서 0.3.0 게시 버튼 클릭
-
-### 5. 배포 후 검증
-- [ ] 프로덕션에서 분석 실행 → 성공 확인
-- [ ] Free 한도 3회 확인
-- [ ] Pro 결제 → $5.99 가격 확인
-- [ ] 구매복원 → 사용량 이관 확인
+### 릴리스할 때마다
+- [ ] `cws-description.txt`의 Changelog에 새 버전을 먼저 적고(최신이 위), 대시보드 "스토어 등록정보"에 붙여 넣은 뒤 제출 (v0.3.4 때 빠뜨려 리뷰 취소 후 재제출함)
+- [ ] 제출 후 수정이 필요하면 "스토어 등록정보" 화면의 ⋮ 메뉴 → "리뷰 취소" (롤백·게시 취소 아님)
+- [ ] 제출용 zip은 `pnpm build` 후 `dist/` 내용을 묶는다 (`manifest.json`이 zip 최상위). 파일명 `place-review-analyzer-v<버전>.zip`
 
 ---
 
-## 주의사항
+## 운영 주의사항
 
-### Workers 배포 타이밍
-- 0.2.0이 게시된 상태에서 Workers를 v2/3/50으로 배포하면 **한도 불일치** 발생
-  - 0.2.0 popup: "0/5" 표시 → 서버는 3회에서 차단
-- **반드시 CWS 0.3.0 게시와 동시에 Workers 재배포**
+### Workers 배포
+- 한도(FREE/PRO_DAILY_LIMIT)처럼 확장 화면에 표시되는 값을 바꿀 때는 **CWS 게시와 Workers 배포 시점을 맞출 것** — 어긋나면 팝업 표시와 서버 차단 횟수가 달라진다
+- **dev와 prod Worker는 같은 Supabase DB를 쓴다.** dev에서 테스트 호출을 하면 운영 `usage`/`analysis_history`에 행이 생기므로 테스트 후 지울 것. 실제 장소 ID로 가짜 리뷰를 보내면 그 결과가 24시간 캐시로 실사용자에게 나갈 수 있다 (테스트는 placeId를 비워서 할 것)
+- 배포 직후 몇 초는 이전 버전이 응답할 수 있다. 배포 확인 호출은 잠시 뒤에
+- wrangler OAuth 로그인은 오래 쓰지 않으면 만료된다. 비대화형 셸에서는 "CLOUDFLARE_API_TOKEN 필요" 오류로 나타남 → 터미널에서 `npx wrangler login`
 
-### Gemini API 리전 이슈
-- Cloudflare Workers가 HKG 엣지로 라우팅되면 Gemini API 400 에러 (홍콩 미지원)
-- Vercel 프록시(`/api/gemini`)로 경유하여 해결됨
-- Workers `wrangler.toml`에 `[placement] mode = "smart"` 설정 포함
+### Gemini
+- Cloudflare Workers가 HKG 엣지로 라우팅되면 Gemini API 400 에러 (홍콩 미지원) → Vercel 프록시(`/api/gemini`) 경유로 해결. `wrangler.toml`에 `[placement] mode = "smart"` 포함
+- gemini-2.5-flash-lite는 출력 언어 지시를 무시할 때가 있다 (2026-12: 일본어 요청 + 한국어 리뷰 → 한국어 응답). 프롬프트 보강 + `output-language.ts` 검사·재생성으로 대응. 프롬프트나 모델을 바꾸면 언어 조합 테스트를 다시 돌릴 것. 문자 체계만 검사하므로 라틴 문자 언어끼리의 어긋남은 잡지 못한다
 
 ### Supabase
 - `cleanup_old_history` 트리거: INSERT 시 device당 20개 초과 자동 삭제
-- `migrate_usage` RPC: 구매복원 시 이전 installId 사용량을 새 installId로 이관
+- `migrate_usage` RPC: 구매복원 시 이전 installId의 오늘 사용량을 새 installId로 옮김 (아래 보류 과제의 Pro 이관 문제 참고)
 - `analysis_history.id`는 UUID 타입 (integer 아님)
 
 ### Paddle
-- 기존 구독자는 현재 가격($3.99/$29.99) 유지, 신규만 $5.99/$49.99 적용
+- 기존 구독자는 예전 가격($3.99/$29.99) 유지, 신규만 $5.99/$49.99 적용
 - Statement descriptor: `N.R. LAB` (또는 설정한 값)
 - Business name: Nooroong Lab
-
----
-
-## v0.3.0 변경 요약
-- 가격: $3.99→$5.99/mo, $29.99→$49.99/yr
-- 한도: Free 5→3회/일, Pro 100→50회/일
-- Free: Aspect Scores만 (블러 없음, summary + keywords 전부 표시)
-- Pro Insights: Highlights, Watch Out, Trend, Best For, Top Picks, Avoid, Tips, Review Highlights, 히스토리, 장소 비교
-- Gemini API: Vercel 프록시 경유 (HKG 차단 대응)
-- 스크래퍼: Overview 탭 전환 → Sponsored h1 회피
-- 구매복원 시 사용량 이관 (previousInstallId)
-- 버그 수정: 언어변경 사용량, exceeded 리셋, 구독 캐시 지연 등
-
 
 ---
 
