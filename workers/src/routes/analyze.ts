@@ -13,6 +13,7 @@ import {
 } from '../lib/validate'
 import { extractIdentity, AuthError } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
+import { collectSummaryText, outputMatchesLang } from '../lib/output-language'
 
 // 응답 스키마:
 // 성공:     { success: true, data: {...} }
@@ -46,21 +47,52 @@ interface AnalyzeBody {
   lang?: string
 }
 
+// 영어 이름 + 원어 이름을 함께 쓴다. 원어 이름만 쓰면(예: '日本語') 리뷰가 다른 언어일 때
+// 모델이 리뷰 언어로 답하는 경우가 있었다 (2026-12-03, ja 요청에 한국어 응답).
 const LANG_NAMES: Record<string, string> = {
   en: 'English',
-  ko: '한국어',
-  ja: '日本語',
-  'zh-CN': '简体中文',
-  'zh-TW': '繁體中文',
-  de: 'Deutsch',
-  es: 'Español',
-  fr: 'Français',
-  'pt-BR': 'Português',
-  it: 'Italiano'
+  ko: 'Korean (한국어)',
+  ja: 'Japanese (日本語)',
+  'zh-CN': 'Simplified Chinese (简体中文)',
+  'zh-TW': 'Traditional Chinese (繁體中文)',
+  de: 'German (Deutsch)',
+  es: 'Spanish (Español)',
+  fr: 'French (Français)',
+  'pt-BR': 'Brazilian Portuguese (Português)',
+  it: 'Italian (Italiano)'
+}
+
+// 출력 언어 지시를 해당 언어 자체로도 적는다 — 영어 지시만으로는 ja 요청 + 한국어 리뷰에서 무시됐다.
+const LANG_DIRECTIVES: Record<string, string> = {
+  en: 'Write your answer in English, even if the reviews are in another language.',
+  ko: '리뷰가 다른 언어로 쓰여 있어도 반드시 한국어로 번역해서 작성하세요.',
+  ja: 'レビューが韓国語など他の言語で書かれていても、必ず日本語に翻訳して日本語で書いてください。',
+  'zh-CN': '即使评论是用其他语言写的，也必须翻译成简体中文并用简体中文书写。',
+  'zh-TW': '即使評論是用其他語言寫的，也必須翻譯成繁體中文並用繁體中文書寫。',
+  de: 'Schreibe die Antwort auf Deutsch, auch wenn die Bewertungen in einer anderen Sprache verfasst sind.',
+  es: 'Escribe la respuesta en español, aunque las reseñas estén en otro idioma.',
+  fr: 'Rédige la réponse en français, même si les avis sont dans une autre langue.',
+  'pt-BR': 'Escreva a resposta em português, mesmo que as avaliações estejam em outro idioma.',
+  it: 'Scrivi la risposta in italiano, anche se le recensioni sono in un’altra lingua.'
+}
+
+// JSON 예시의 자리표시자도 출력 언어로 적는다 (예시가 영어면 리뷰 언어 쪽으로 끌려가는 경우가 있었다).
+const LANG_PLACEHOLDERS: Record<string, { summary: string; keyword: string }> = {
+  en: { summary: '1-2 sentence summary in English', keyword: 'keyword' },
+  ko: { summary: '한국어로 쓴 1~2문장 요약', keyword: '키워드' },
+  ja: { summary: '日本語で書いた1〜2文の要約', keyword: 'キーワード' },
+  'zh-CN': { summary: '用简体中文写的一到两句总结', keyword: '关键词' },
+  'zh-TW': { summary: '用繁體中文寫的一到兩句總結', keyword: '關鍵詞' },
+  de: { summary: 'Zusammenfassung in 1–2 Sätzen auf Deutsch', keyword: 'Stichwort' },
+  es: { summary: 'Resumen de 1 o 2 frases en español', keyword: 'palabra clave' },
+  fr: { summary: 'Résumé en 1 ou 2 phrases en français', keyword: 'mot-clé' },
+  'pt-BR': { summary: 'Resumo de 1 a 2 frases em português', keyword: 'palavra-chave' },
+  it: { summary: 'Riassunto di 1-2 frasi in italiano', keyword: 'parola chiave' }
 }
 
 function buildSystemPrompt(category: string, site: string, lang: string): string {
   const langName = LANG_NAMES[lang] || 'English'
+  const ph = LANG_PLACEHOLDERS[lang] || LANG_PLACEHOLDERS.en
 
   return `You are a review analyst for Google Maps places. Analyze the provided reviews for a ${category || 'place'}.
 Reviews may be in multiple languages — analyze all regardless of language.
@@ -68,15 +100,17 @@ Reviews may be in multiple languages — analyze all regardless of language.
 CRITICAL RULES:
 1. Return ONLY valid JSON. No markdown, no code blocks, no text before or after the JSON.
 2. All JSON keys MUST be exactly as shown below (English, lowercase). Never translate or change the keys.
-3. All JSON string values (summary, keywords, highlights, warnings) MUST be written in ${langName}.
+3. OUTPUT LANGUAGE: ${langName}. All JSON string values (summary, keywords, highlights, warnings) MUST be written in ${langName}.
+4. The reviews are often written in a different language than ${langName}. Do NOT answer in the language of the reviews — translate what you learn from them and write in ${langName}. Only proper nouns (place or dish names) may stay as written.
+   ${LANG_DIRECTIVES[lang] || LANG_DIRECTIVES.en}
 
 Return this exact JSON structure:
 {
   "aspects": [
-    { "aspect": "food", "score": 8.5, "summary": "Brief summary in ${langName}", "keywords": ["keyword1", "keyword2"] },
-    { "aspect": "service", "score": 6.2, "summary": "Brief summary in ${langName}", "keywords": ["keyword1"] },
-    { "aspect": "value", "score": 7.8, "summary": "Brief summary in ${langName}", "keywords": ["keyword1"] },
-    { "aspect": "ambiance", "score": 9.1, "summary": "Brief summary in ${langName}", "keywords": ["keyword1"] }
+    { "aspect": "food", "score": 8.5, "summary": "${ph.summary}", "keywords": ["${ph.keyword}1", "${ph.keyword}2"] },
+    { "aspect": "service", "score": 6.2, "summary": "${ph.summary}", "keywords": ["${ph.keyword}1"] },
+    { "aspect": "value", "score": 7.8, "summary": "${ph.summary}", "keywords": ["${ph.keyword}1"] },
+    { "aspect": "ambiance", "score": 9.1, "summary": "${ph.summary}", "keywords": ["${ph.keyword}1"] }
   ],
   "highlights": ["Point 1 in ${langName}", "Point 2", "Point 3"],
   "warnings": ["Warning 1 in ${langName}", "Warning 2", "Warning 3"]
@@ -108,9 +142,31 @@ If data is insufficient for a field, return an empty array.`
   )
 }
 
-function buildUserMessage(reviews: Review[]): string {
+function buildUserMessage(reviews: Review[], lang: string): string {
+  const langName = LANG_NAMES[lang] || 'English'
   const reviewTexts = reviews.map((r, i) => `[${i + 1}] (${r.rating}★) ${r.text}`).join('\n')
-  return `Analyze these ${reviews.length} reviews:\n\n${reviewTexts}`
+  return `Analyze these ${reviews.length} reviews:\n\n${reviewTexts}\n\nReminder: write every JSON string value in ${langName}, regardless of the language of the reviews above. ${LANG_DIRECTIVES[lang] || LANG_DIRECTIVES.en}`
+}
+
+// 사용량을 차감하지 않는 장소 — 확장 안내 페이지(welcome.html)의 예시 장소 (타이베이 鼎泰豐 101店).
+// 클라이언트 src/js/config.js 의 SAMPLE_PLACE_ID / SAMPLE_PLACE_URL 과 같은 장소여야 한다.
+const USAGE_EXEMPT_PLACE_IDS = new Set(['0x3442abb6e8257741:0x51d2055f43274319'])
+
+// 출력 언어가 어긋났을 때의 재생성 횟수 상한 (첫 호출 제외)
+const MAX_LANG_RETRIES = 2
+
+/** JSON 그대로, 안 되면 본문에서 {...} 부분만 뽑아 파싱. 실패하면 null. */
+function parseJsonLoose(text: string): Record<string, unknown> | null {
+  for (const candidate of [text, text.match(/\{[\s\S]*\}/)?.[0]]) {
+    if (!candidate) continue
+    try {
+      const parsed: unknown = JSON.parse(candidate)
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>
+    } catch {
+      // 다음 후보 시도
+    }
+  }
+  return null
 }
 
 function computeLanguageBreakdown(reviews: Review[]): Record<string, number> {
@@ -162,6 +218,7 @@ export async function handleAnalyze(
     const placeId = body.placeInfo?.placeId ?? ''
     const site = body.site ?? 'google_maps'
     const lang = LANG_NAMES[body.lang || 'en'] ? body.lang || 'en' : 'en'
+    const usageExempt = USAGE_EXEMPT_PLACE_IDS.has(placeId)
 
     // 5. 캐시 확인 — 같은 place_id + site + lang + isPro의 24시간 이내 분석 결과 재사용
     let cachedSummary: Record<string, unknown> | null = null
@@ -198,26 +255,28 @@ export async function handleAnalyze(
       summary = cachedSummary
       model = cachedModel
     } else {
-      // 6. 사용량 카운트 (캐시 미스일 때만)
-      const limit = isPro ? parseInt(env.PRO_DAILY_LIMIT, 10) : parseInt(env.FREE_DAILY_LIMIT, 10)
-      const usageParams = { p_device_id: identity.deviceId, p_limit: limit }
-      const usageResult = (await supabaseRpc(env, 'increment_usage', usageParams)) as Array<{
-        new_count: number
-        exceeded: boolean
-      }>
+      // 6. 사용량 카운트 (캐시 미스일 때만). 안내 페이지의 예시 장소는 차감하지 않는다.
+      if (!usageExempt) {
+        const limit = isPro ? parseInt(env.PRO_DAILY_LIMIT, 10) : parseInt(env.FREE_DAILY_LIMIT, 10)
+        const usageParams = { p_device_id: identity.deviceId, p_limit: limit }
+        const usageResult = (await supabaseRpc(env, 'increment_usage', usageParams)) as Array<{
+          new_count: number
+          exceeded: boolean
+        }>
 
-      if (usageResult[0]?.exceeded) {
-        return jsonResponse(
-          { success: false, exceeded: true, error: 'Daily analysis limit reached' },
-          402
-        )
+        if (usageResult[0]?.exceeded) {
+          return jsonResponse(
+            { success: false, exceeded: true, error: 'Daily analysis limit reached' },
+            402
+          )
+        }
       }
 
       // 7. Gemini API 호출 (실패 시 카운트 롤백)
       const systemPrompt = isPro
         ? buildProSystemPrompt(body.placeInfo?.category ?? '', site, lang)
         : buildSystemPrompt(body.placeInfo?.category ?? '', site, lang)
-      const userMessage = buildUserMessage(body.reviews)
+      const userMessage = buildUserMessage(body.reviews, lang)
       let geminiText: string
       try {
         const result = await callGemini(env, systemPrompt, userMessage)
@@ -225,7 +284,9 @@ export async function handleAnalyze(
         model = result.model
       } catch (err) {
         try {
-          await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+          if (!usageExempt) {
+            await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+          }
         } catch {
           console.error('[Rollback failed]', err)
         }
@@ -259,7 +320,9 @@ export async function handleAnalyze(
             analysisResult = JSON.parse(jsonMatch[0])
           } catch {
             try {
-              await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+              if (!usageExempt) {
+                await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+              }
             } catch {
               /* ignore */
             }
@@ -272,7 +335,9 @@ export async function handleAnalyze(
           }
         } else {
           try {
-            await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+            if (!usageExempt) {
+              await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
+            }
           } catch {
             /* ignore */
           }
@@ -282,6 +347,26 @@ export async function handleAnalyze(
             detail: geminiText.slice(0, 1000)
           })
           return errorCodeResponse('PARSE_FAILED', 502)
+        }
+      }
+
+      // 8.5 출력 언어 검사 — 요청 언어와 문자 체계가 다르면 다시 생성한다.
+      // 재생성이 실패하거나 계속 어긋나도 에러로 만들지 않고 마지막으로 얻은 결과를 그대로 쓴다.
+      for (
+        let retry = 0;
+        retry < MAX_LANG_RETRIES && !outputMatchesLang(lang, collectSummaryText(analysisResult));
+        retry++
+      ) {
+        console.warn(`[Lang mismatch] requested=${lang} retry=${retry + 1}`)
+        try {
+          const again = await callGemini(env, systemPrompt, userMessage)
+          const parsed = parseJsonLoose(again.text)
+          if (parsed) {
+            analysisResult = parsed
+            model = again.model
+          }
+        } catch {
+          break
         }
       }
 
