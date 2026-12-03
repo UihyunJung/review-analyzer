@@ -165,13 +165,26 @@ function ensureHost(): ShadowRoot {
   return shadowRoot
 }
 
+// 한 번만 생성되는 고정 라벨 — 키를 data-i18n에 남겨 언어 변경 후 다시 채울 수 있게 한다
+function setStaticLabel(element: HTMLElement, key: string) {
+  element.dataset.i18n = key
+  element.textContent = t(key)
+}
+
+// 모달 DOM은 1회만 만들어지므로, 결과를 그릴 때마다 고정 라벨을 현재 언어로 갱신
+function refreshStaticLabels() {
+  shadowRoot?.querySelectorAll<HTMLElement>('[data-i18n]').forEach((element) => {
+    element.textContent = t(element.dataset.i18n!)
+  })
+}
+
 function buildResultDOM(root: HTMLElement) {
   // Aspects
   const aspectSection = document.createElement('section')
   aspectSection.className = 'section'
   const aspectTitle = document.createElement('h2')
   aspectTitle.className = 'section-title-main'
-  aspectTitle.textContent = t('aspectScores')
+  setStaticLabel(aspectTitle, 'aspectScores')
   aspectSection.appendChild(aspectTitle)
   const aspectContainer = document.createElement('div')
   aspectContainer.id = 'aspects-container'
@@ -185,7 +198,7 @@ function buildResultDOM(root: HTMLElement) {
   proSection.style.display = 'none'
   const proTitle = document.createElement('h2')
   proTitle.className = 'section-title-main'
-  proTitle.textContent = t('proInsights')
+  setStaticLabel(proTitle, 'proInsights')
   proSection.appendChild(proTitle)
 
   // Highlights (inside pro section)
@@ -194,7 +207,7 @@ function buildResultDOM(root: HTMLElement) {
   hlSub.style.display = 'none'
   const hlTitle = document.createElement('h3')
   hlTitle.style.color = '#2e7d32'
-  hlTitle.textContent = t('highlights')
+  setStaticLabel(hlTitle, 'highlights')
   hlSub.appendChild(hlTitle)
   const hlList = document.createElement('ul')
   hlList.id = 'highlights-list'
@@ -208,7 +221,7 @@ function buildResultDOM(root: HTMLElement) {
   warnSub.style.display = 'none'
   const warnTitle = document.createElement('h3')
   warnTitle.style.color = '#e65100'
-  warnTitle.textContent = t('watchOut')
+  setStaticLabel(warnTitle, 'watchOut')
   warnSub.appendChild(warnTitle)
   const warnList = document.createElement('ul')
   warnList.id = 'warnings-list'
@@ -280,11 +293,11 @@ function buildResultDOM(root: HTMLElement) {
 
   const proGateTitle = document.createElement('h2')
   proGateTitle.className = 'section-title-main'
-  proGateTitle.textContent = t('proInsights')
+  setStaticLabel(proGateTitle, 'proInsights')
   proGate.appendChild(proGateTitle)
 
   const proGateText = document.createElement('p')
-  proGateText.textContent = t('proGateText')
+  setStaticLabel(proGateText, 'proGateText')
   proGate.appendChild(proGateText)
 
   const featureList = document.createElement('ul')
@@ -303,7 +316,7 @@ function buildResultDOM(root: HTMLElement) {
   ]
   for (const key of features) {
     const li = document.createElement('li')
-    li.textContent = t(key)
+    setStaticLabel(li, key)
     featureList.appendChild(li)
   }
   proGate.appendChild(featureList)
@@ -312,14 +325,14 @@ function buildResultDOM(root: HTMLElement) {
   proGateBtns.style.cssText = 'display:flex;gap:8px;justify-content:center'
   const proMonthlyBtn = document.createElement('button')
   proMonthlyBtn.className = 'pro-gate-btn'
-  proMonthlyBtn.textContent = t('monthlyPlan')
+  setStaticLabel(proMonthlyBtn, 'monthlyPlan')
   proMonthlyBtn.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'OPEN_CHECKOUT', plan: 'monthly' })
   })
   const proAnnualBtn = document.createElement('button')
   proAnnualBtn.className = 'pro-gate-btn'
   proAnnualBtn.style.background = '#764ba2'
-  proAnnualBtn.textContent = t('annualPlan')
+  setStaticLabel(proAnnualBtn, 'annualPlan')
   proAnnualBtn.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'OPEN_CHECKOUT', plan: 'annual' })
   })
@@ -806,6 +819,7 @@ function showState(state: 'loading' | 'error' | 'result') {
 
 function renderAnalysis(data: AnalysisData, placeInfo: PlaceInfo, isPro: boolean) {
   showState('result')
+  refreshStaticLabels()
 
   el('place-name').textContent = placeInfo?.name || ''
   el('place-category').textContent = placeInfo?.category || ''
