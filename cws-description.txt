@@ -103,3 +103,27 @@ Pro subscriptions are managed through Paddle. Cancel anytime.
 📮 SUPPORT
 
 Have questions or feedback? Visit our support page or leave a review — we read every one.
+
+## Changelog
+
+### v0.3.4 (December 2026)
+• New welcome page after install: a 3-step guide
+and a "Try it on a sample place" button
+• The sample place analysis doesn't count toward
+your daily usage
+• Fixed: summaries were sometimes written in the
+language of the reviews instead of your selected
+language
+• Fixed: some section titles stayed in the previous
+language after switching languages
+
+### v0.3.3 (April 2026)
+• Specific error messages for each issue type
+(server overload, rate limit, network, etc.)
+• Automatic 1-time retry for temporary AI service
+overload, with "Retrying…" indicator
+• "Try again" button on recoverable errors
+• New UI text translated into all 10 supported
+languages
+
+No new permissions or data collection changes.
