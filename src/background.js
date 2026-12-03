@@ -24,8 +24,12 @@ const DEFAULT_USAGE = {
 }
 
 // === onInstalled ===
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async (details) => {
   await ensureInstallId()
+  // 새 설치일 때만 안내 탭을 연다 (업데이트 때는 열지 않음). 실패해도 나머지 초기화는 계속.
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }).catch(() => {})
+  }
   chrome.alarms.create('check-premium', { periodInMinutes: 30 })
   await checkSubscriptionStatus(true)
 })

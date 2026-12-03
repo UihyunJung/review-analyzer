@@ -104,5 +104,10 @@
   "hideHistory": "Verlauf ausblenden",
   "historyEmpty": "Noch kein Analyseverlauf",
   "compareButton": "Ausgewählte 2 vergleichen",
-  "backToList": "Zurück zur Liste"
+  "backToList": "Zurück zur Liste",
+  "welcomeTitle": "Alles bereit. So funktioniert es",
+  "welcomeTryButton": "An einem Beispielort ausprobieren",
+  "welcomeTryHint": "Google Maps öffnet sich in einem neuen Tab. Klicken Sie unten rechts auf die Schaltfläche.",
+  "welcomeTryNoCharge": "Die Analyse des Beispielorts wird nicht auf Ihr Tageslimit angerechnet.",
+  "welcomeFreeNote": "{count} kostenlose Analysen pro Tag"
 }

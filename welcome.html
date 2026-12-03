@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Place Review Analyzer</title>
+  <link rel="icon" href="icons/icon-48.png">
+  <link rel="stylesheet" href="src/css/welcome.css">
+</head>
+<body>
+  <main class="welcome">
+    <header class="welcome-header">
+      <img src="icons/icon-128.png" alt="" class="welcome-icon">
+      <p class="welcome-product" data-i18n="title">Place Review Analyzer</p>
+      <h1 data-i18n="welcomeTitle">You're all set. Here's how to use it</h1>
+    </header>
+
+    <div class="welcome-body">
+      <ol class="welcome-steps">
+        <li data-i18n="howToStep1">Select a place on Google Maps</li>
+        <li data-i18n="howToStep2">Click the "★ Analyze This Place" button at the bottom-right</li>
+        <li data-i18n="howToStep3">View AI analysis results in the popup modal</li>
+      </ol>
+
+      <!-- 버튼 위치 그림 (장식용 — 실제 버튼과 같은 색/글자) -->
+      <div class="mock" aria-hidden="true">
+        <div class="mock-bar"><span></span><span></span><span></span></div>
+        <div class="mock-page">
+          <div class="mock-panel">
+            <div class="mock-line mock-line-title"></div>
+            <div class="mock-line"></div>
+            <div class="mock-line mock-line-short"></div>
+          </div>
+          <div class="mock-button" id="mock-button">★ Analyze This Place</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="welcome-cta">
+      <a id="try-button" class="try-button" target="_blank" rel="noopener" data-i18n="welcomeTryButton">Try it on a sample place</a>
+      <p class="try-hint" data-i18n="welcomeTryHint">Google Maps opens in a new tab. Click the button at the bottom-right.</p>
+      <p class="no-charge-note" data-i18n="welcomeTryNoCharge">The sample analysis doesn't count toward your daily usage.</p>
+      <p class="free-note" id="free-note"></p>
+    </div>
+  </main>
+  <script type="module" src="src/js/welcome.ts"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { extractGoogleMapsReviews } from '../lib/scrapers/google-maps'
 import { extractPlaceId } from '../lib/scrapers/google-maps'
 import { getDefaultLanguage, setLanguage, t } from '../js/i18n.js'
-import { STORAGE_KEYS } from '../js/config.js'
+import { STORAGE_KEYS, SAMPLE_PLACE_ID } from '../js/config.js'
 import {
   showLoading,
   setLoadingStage,
@@ -113,17 +113,19 @@ let exceeded = false
 
 async function handleAnalyzeClick(btn: HTMLButtonElement) {
   if (loading) return
-  if (exceeded) {
+  // 안내 페이지의 예시 장소는 서버가 사용량을 차감하지 않으므로 한도 검사를 건너뛴다
+  const isSamplePlace = extractPlaceId(window.location.href, document) === SAMPLE_PLACE_ID
+  if (exceeded && !isSamplePlace) {
     showExceeded()
     return
   }
 
   // 분석 전 사용량 확인
-  const usageCheck = await new Promise<{ success?: boolean; data?: { remaining: number } }>(
-    (resolve) => {
-      chrome.runtime.sendMessage({ type: 'GET_USAGE' }, resolve)
-    }
-  )
+  const usageCheck = isSamplePlace
+    ? undefined
+    : await new Promise<{ success?: boolean; data?: { remaining: number } }>((resolve) => {
+        chrome.runtime.sendMessage({ type: 'GET_USAGE' }, resolve)
+      })
   if (
     usageCheck?.success &&
     usageCheck.data?.remaining !== undefined &&

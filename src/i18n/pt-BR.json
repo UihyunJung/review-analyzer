@@ -104,5 +104,10 @@
   "hideHistory": "Ocultar histórico",
   "historyEmpty": "Nenhum histórico de análise ainda",
   "compareButton": "Comparar 2 selecionados",
-  "backToList": "Voltar à lista"
+  "backToList": "Voltar à lista",
+  "welcomeTitle": "Tudo pronto. Veja como usar",
+  "welcomeTryButton": "Testar em um lugar de exemplo",
+  "welcomeTryHint": "O Google Maps abre em uma nova aba. Clique no botão no canto inferior direito.",
+  "welcomeTryNoCharge": "A análise do lugar de exemplo não conta no seu uso diário.",
+  "welcomeFreeNote": "{count} análises gratuitas por dia"
 }

@@ -104,5 +104,10 @@
   "hideHistory": "履歴を閉じる",
   "historyEmpty": "分析履歴がありません",
   "compareButton": "選択した2件を比較",
-  "backToList": "一覧に戻る"
+  "backToList": "一覧に戻る",
+  "welcomeTitle": "インストールが完了しました。使い方はこちら",
+  "welcomeTryButton": "サンプルの場所で試す",
+  "welcomeTryHint": "Google Mapsが新しいタブで開きます。右下のボタンをクリックしてください。",
+  "welcomeTryNoCharge": "サンプルの場所の分析は使用回数にカウントされません。",
+  "welcomeFreeNote": "無料で1日{count}回まで分析できます"
 }

@@ -104,5 +104,10 @@
   "hideHistory": "히스토리 접기",
   "historyEmpty": "분석 히스토리가 없습니다",
   "compareButton": "선택한 2곳 비교",
-  "backToList": "목록으로"
+  "backToList": "목록으로",
+  "welcomeTitle": "설치가 끝났습니다. 이렇게 사용하세요",
+  "welcomeTryButton": "예시 장소로 바로 해보기",
+  "welcomeTryHint": "Google Maps가 새 탭에서 열립니다. 오른쪽 아래의 버튼을 누르세요.",
+  "welcomeTryNoCharge": "예시 장소 분석은 사용량이 차감되지 않습니다.",
+  "welcomeFreeNote": "무료로 하루 {count}회 분석할 수 있습니다"
 }

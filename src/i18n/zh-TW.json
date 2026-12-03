@@ -104,5 +104,10 @@
   "hideHistory": "收起歷史",
   "historyEmpty": "暫無分析歷史",
   "compareButton": "比較選中的2個",
-  "backToList": "返回列表"
+  "backToList": "返回列表",
+  "welcomeTitle": "安裝完成，使用方式如下",
+  "welcomeTryButton": "用範例場所試試看",
+  "welcomeTryHint": "Google Maps 會在新分頁開啟，請點擊右下角的按鈕。",
+  "welcomeTryNoCharge": "範例場所的分析不計入每日使用次數。",
+  "welcomeFreeNote": "每天可免費分析 {count} 次"
 }

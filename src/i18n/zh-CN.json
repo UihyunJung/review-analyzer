@@ -104,5 +104,10 @@
   "hideHistory": "收起历史",
   "historyEmpty": "暂无分析历史",
   "compareButton": "比较选中的2个",
-  "backToList": "返回列表"
+  "backToList": "返回列表",
+  "welcomeTitle": "安装完成，使用方法如下",
+  "welcomeTryButton": "用示例场所试一试",
+  "welcomeTryHint": "Google Maps 将在新标签页中打开，请点击右下角的按钮。",
+  "welcomeTryNoCharge": "示例场所的分析不计入每日使用次数。",
+  "welcomeFreeNote": "每天可免费分析 {count} 次"
 }
