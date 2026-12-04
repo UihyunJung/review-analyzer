@@ -84,7 +84,7 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - 시크릿 변경은 재배포 없이 즉시 반영됨. prod(`--env` 없음)와 `--env dev` 각각 설정 필요
 - **툴체인 (2026-10-28 일괄 업데이트)**: Node 24 / pnpm 9.15.9(packageManager 필드와 일치시킬 것), TS 6.0.x, Vite 8(Rolldown), Vitest 5, ESLint 10. **TypeScript 7은 올리지 말 것** — @typescript-eslint peer 범위가 `<6.1.0`이라 lint가 깨짐. 의존성은 전부 devDependencies라 업데이트만으로는 배포본에 영향 없음. Vite 8 빌드는 v0.3.4에서 처음 배포했고 제출 전 수동 확인 완료 (2026-12-04)
 - **dev와 prod Worker는 같은 Supabase DB를 쓴다** — dev 테스트 호출도 운영 `usage`/`analysis_history`에 기록됨. 테스트는 placeId를 비워서 하고(실제 장소 ID로 보내면 결과가 24h 캐시로 실사용자에게 나감) 끝나면 행을 지울 것
-- **릴리스 절차·보류 과제**는 `TODO.md` 참고 (`cws-description.txt` Changelog 선반영, 재설치 사용량 초기화 문제 등)
+- **릴리스 절차·다음 과제**는 `TODO.md` 참고 (`cws-description.txt` Changelog 선반영, 사용자 식별 개편 — 무료는 쿠키, Pro는 Google 로그인으로 결정 (2026-12-05), v0.3.4 게시 후 착수)
 
 ## TODO
 
