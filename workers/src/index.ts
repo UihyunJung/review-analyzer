@@ -4,6 +4,8 @@ import { handleUsage } from './routes/usage'
 import { handleHistory } from './routes/history'
 import { handleCompare } from './routes/compare'
 import { isRateLimited } from './lib/rate-limit'
+import { readUsageCookie, buildUsageCookie } from './lib/usage-key'
+import { UUID_REGEX } from './lib/validate'
 
 export interface Env {
   GEMINI_API_KEY: string
@@ -19,6 +21,10 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string
   TELEGRAM_CHAT_ID?: string
   ALLOWED_ORIGINS?: string
+  /** IP 일일 상한 키를 만드는 HMAC 키. 없으면 IP 상한을 건너뛴다. */
+  IP_HASH_SECRET?: string
+  /** 쿠키 없는 무료 요청의 IP당 일일 상한 (기본 15) */
+  FREE_IP_DAILY_LIMIT?: string
 }
 
 function isAllowedOrigin(origin: string, env: Env): boolean {
@@ -37,6 +43,8 @@ function corsHeaders(origin: string): HeadersInit {
     'Access-Control-Allow-Origin': origin || 'null',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, X-Device-ID',
+    // 확장이 credentials: 'include'로 사용량 쿠키를 주고받는다
+    'Access-Control-Allow-Credentials': 'true',
     Vary: 'Origin'
   }
 }
@@ -57,6 +65,21 @@ function makeErrorResponse(origin: string) {
 function makeErrorCodeResponse(origin: string) {
   return (errorCode: string, status: number): Response =>
     makeJsonResponse(origin)({ success: false, errorCode }, status)
+}
+
+/**
+ * 사용량 쿠키를 응답에 붙인다. 값은 이미 받은 쿠키, 없으면 이번 요청의 installId.
+ * 매 응답마다 내려 수명(400일)을 갱신한다. 식별자가 없거나 형식이 틀리면 붙이지 않는다.
+ */
+function withUsageCookie(request: Request, response: Response): Response {
+  const installId = request.headers.get('X-Device-ID')
+  const id =
+    readUsageCookie(request.headers.get('Cookie')) ??
+    (installId && UUID_REGEX.test(installId) ? installId : null)
+  if (!id) return response
+  const result = new Response(response.body, response)
+  result.headers.append('Set-Cookie', buildUsageCookie(id))
+  return result
 }
 
 export default {
@@ -89,11 +112,17 @@ export default {
       switch (path) {
         case '/analyze':
           if (request.method !== 'POST') return errorResponse('Method not allowed', 405)
-          return handleAnalyze(request, env, jsonResponse, errorResponse, errorCodeResponse, ctx)
+          return withUsageCookie(
+            request,
+            await handleAnalyze(request, env, jsonResponse, errorResponse, errorCodeResponse, ctx)
+          )
 
         case '/usage':
           if (request.method !== 'GET') return errorResponse('Method not allowed', 405)
-          return handleUsage(request, env, jsonResponse, errorResponse)
+          return withUsageCookie(
+            request,
+            await handleUsage(request, env, jsonResponse, errorResponse)
+          )
 
         case '/history':
           if (request.method !== 'GET') return errorResponse('Method not allowed', 405)

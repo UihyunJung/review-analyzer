@@ -109,5 +109,6 @@
   "welcomeTryButton": "An einem Beispielort ausprobieren",
   "welcomeTryHint": "Google Maps öffnet sich in einem neuen Tab. Klicken Sie unten rechts auf die Schaltfläche.",
   "welcomeTryNoCharge": "Die Analyse des Beispielorts wird nicht auf Ihr Tageslimit angerechnet.",
-  "welcomeFreeNote": "{count} kostenlose Analysen pro Tag"
+  "welcomeFreeNote": "{count} kostenlose Analysen pro Tag",
+  "welcomeCookieNote": "Um das tägliche Gratislimit anzuwenden, wird eine anonyme ID in einem Browser-Cookie gespeichert. Sie ist nicht mit Ihrer Identität verknüpft."
 }

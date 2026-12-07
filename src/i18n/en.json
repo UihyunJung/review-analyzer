@@ -109,5 +109,6 @@
   "welcomeTryButton": "Try it on a sample place",
   "welcomeTryHint": "Google Maps opens in a new tab. Click the button at the bottom-right.",
   "welcomeTryNoCharge": "The sample analysis doesn't count toward your daily usage.",
-  "welcomeFreeNote": "{count} free analyses per day"
+  "welcomeFreeNote": "{count} free analyses per day",
+  "welcomeCookieNote": "To apply the daily free limit, an anonymous ID is stored in a browser cookie. It is not linked to your identity."
 }

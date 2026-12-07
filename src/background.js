@@ -16,6 +16,10 @@ async function ensureInstallId() {
   return newId
 }
 
+// 사용량은 Worker가 내려 준 쿠키(pra_uid)로 센다 — 확장을 삭제 후 재설치해도 쿠키가 남아 카운트가 이어진다.
+// 사용량에 관여하는 요청(/analyze, /usage)에만 쿠키를 싣는다. 쿠키가 막혀 있으면 서버가 installId로 센다.
+const USAGE_CREDENTIALS = 'include'
+
 const DEFAULT_USAGE = {
   count: 0,
   limit: FREE_DAILY_LIMIT,
@@ -133,6 +137,7 @@ async function handleAnalyze(request, sendResponse) {
 
     const res = await fetch(`${WORKERS_BASE}/analyze`, {
       method: 'POST',
+      credentials: USAGE_CREDENTIALS,
       headers: { 'Content-Type': 'application/json', 'X-Device-ID': installId },
       body: JSON.stringify({
         reviews: request.reviews,
@@ -166,6 +171,7 @@ async function handleAnalyze(request, sendResponse) {
     // 분석 후 사용량 캐시 갱신 (popup에서 즉시 반영)
     try {
       const usageRes = await fetch(`${WORKERS_BASE}/usage`, {
+        credentials: USAGE_CREDENTIALS,
         headers: { 'X-Device-ID': installId }
       })
       if (usageRes.ok) {
@@ -243,7 +249,10 @@ async function handleGetUsage(sendResponse, refresh = false, migrate = null) {
     if (migrate) params.set('migrate', migrate)
     const qs = params.toString()
     const url = qs ? `${WORKERS_BASE}/usage?${qs}` : `${WORKERS_BASE}/usage`
-    const res = await fetch(url, { headers: { 'X-Device-ID': installId } })
+    const res = await fetch(url, {
+      credentials: USAGE_CREDENTIALS,
+      headers: { 'X-Device-ID': installId }
+    })
 
     if (res.ok) {
       const result = await res.json()

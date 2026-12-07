@@ -43,6 +43,7 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - **프록시 인증 (2026-06)**: `/api/gemini`는 `X-Proxy-Secret` 헤더 필수 (Worker secret `GEMINI_PROXY_SECRET` = Vercel env, prod/preview 동일 값) + 모델 allowlist (`GEMINI_ALLOWED_MODELS`). 캐시 경로는 Gemini 미호출이라 인증 무관
 - **운영 모니터링 (2026-06)**: Gemini 에러 시 `error-classify.ts`로 세부 분류 (CREDITS_DEPLETED/PROXY_AUTH_FAILED 등 critical, QUOTA_RATE_LIMIT/GOOGLE_OVERLOADED 등 warning) → Supabase `error_events` 적재 + RPC `record_error_and_check_alert` 판정 (critical 즉시, warning 10분 내 3건, 분류+env별 60분 dedup) → Telegram 알림. `ctx.waitUntil` fire-and-forget — 사용자 응답에 영향 없음. 사용자에게 보이는 메시지는 errorCode 매핑 그대로 (크레딧 소진도 errorRateLimit으로 표시 — 의도된 동작)
 - **예시 장소 사용량 면제 (v0.3.4, 2026-12)**: 안내 페이지의 예시 장소(타이베이 鼎泰豐 101店)는 서버가 사용량을 차감하지 않고, 확장도 한도 검사를 건너뛴다. 장소를 바꿀 때는 `src/js/config.js`의 `SAMPLE_PLACE_URL`/`SAMPLE_PLACE_ID`와 `workers/src/routes/analyze.ts`의 `USAGE_EXEMPT_PLACE_IDS`를 **함께** 바꾸고 Worker를 먼저 배포할 것. 면제 분석은 `usage`에 기록되지 않음
+- **사용량 식별 (v0.3.5, 2026-12)**: 사용량 키는 쿠키(`pra_uid`) 값, 쿠키가 없으면 installId (`workers/src/lib/usage-key.ts`). 쿠키 값은 쿠키가 없던 첫 요청의 installId이고, Worker가 `/analyze`·`/usage` 응답마다 내려 준다(400일). 확장을 삭제해도 쿠키가 남아 재설치 후에도 카운트가 이어진다. 확장은 이 두 요청에만 `credentials: 'include'`를 쓴다. **Pro 확인·결제·히스토리는 installId 그대로.** 쿠키 없는 무료 요청(구버전 확장, curl 등)은 IP당 일일 상한(`FREE_IP_DAILY_LIMIT`, 15회)이 추가로 걸린다 — IP 키는 `HMAC(IP+날짜)`를 UUID 모양으로 만든 값으로 `usage`에 함께 저장되며 버전 자리가 `8`이다 (`device_id like '________-____-8%'`). `usage`로 기기 수를 셀 때는 이 행을 빼고, 재설치한 기기는 `analysis_history`에서는 다른 device_id로 보인다는 점에 유의. 쿠키가 있으면 `/usage?migrate=`(구매복원 이관)는 무시된다. 2026-12-07 실측: 호스트 권한이 있는 확장 요청은 Chrome의 서드파티 쿠키 차단을 켜도 쿠키가 실렸다
 - **출력 언어 보장 (2026-12)**: 요약 언어는 분석 시점의 확장 언어. 프롬프트에 언어를 영어+원어로 표기하고 해당 언어로도 지시하며, 결과의 문자 체계가 다르면 `output-language.ts` 판정으로 최대 2회 재생성. 가게 이름·카테고리와 리뷰 인용문(Pro)은 Google Maps에 표시된 글자 그대로라 확장 언어를 따르지 않음 (의도된 동작)
 
 ## 핵심 규칙
@@ -50,7 +51,7 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - API 키를 클라이언트에 절대 포함하지 않을 것
 - 동적 콘텐츠는 `textContent`/`createElement` 사용, `innerHTML` 금지 (XSS 방지)
 - 환경 변수: `import.meta.env.VITE_*` (Plasmo의 process.env 아님)
-- installId 기반 결제 (Supabase Auth 불필요)
+- installId 기반 결제 (Supabase Auth 불필요). 사용량만 쿠키 기준 (아키텍처의 "사용량 식별" 참고)
 
 ## 파일 구조
 
@@ -72,11 +73,12 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - `workers/src/lib/error-mapping.ts` — status → errorCode 순수 함수 (테스트 대상)
 - `workers/src/lib/error-classify.ts` — 운영자 알림용 세부 분류 순수 함수 (error-mapping과 독립, 서로 import 금지)
 - `workers/src/lib/output-language.ts` — AI 출력이 요청 언어의 문자 체계인지 판정하는 순수 함수 (테스트 대상). analyze가 어긋난 결과를 감지해 최대 2회 재생성 (2026-12: ja 요청 + 한국어 리뷰에서 한국어로 답한 문제 대응)
+- `workers/src/lib/usage-key.ts` — 사용량 키 결정(쿠키 우선, 없으면 installId), 쿠키 생성·파싱, IP 상한 키 생성 (순수 함수, 테스트 대상)
 - `workers/src/lib/alert.ts` — Telegram 알림 (포맷 순수 함수 + RPC 판정 + 발송, fire-and-forget)
 - `workers/sql/error-monitoring.sql` — error_events/error_alert_state/RPC 마이그레이션 사본 (DB가 원본)
 - `workers/src/lib/premium.ts` — Pro 체크 (1분 캐시, skipCache 옵션)
 - `workers/tsconfig.json` — workers 전용 TS 설정 (루트 tsconfig는 workers 제외)
-- `tests/contents/error-message-key.test.ts`, `workers/tests/error-code-mapping.test.ts`, `workers/tests/error-classify.test.ts`, `workers/tests/alert-format.test.ts`, `workers/tests/output-language.test.ts`, `tests/i18n/welcome-keys.test.ts` — 자동 테스트
+- `tests/contents/error-message-key.test.ts`, `workers/tests/error-code-mapping.test.ts`, `workers/tests/error-classify.test.ts`, `workers/tests/alert-format.test.ts`, `workers/tests/output-language.test.ts`, `workers/tests/usage-key.test.ts`, `tests/i18n/welcome-keys.test.ts` — 자동 테스트
 
 ## 운영 주의사항
 
@@ -84,7 +86,9 @@ npx prettier --check 'workers/**/*.{ts,js}'
 - 시크릿 변경은 재배포 없이 즉시 반영됨. prod(`--env` 없음)와 `--env dev` 각각 설정 필요
 - **툴체인 (2026-10-28 일괄 업데이트)**: Node 24 / pnpm 9.15.9(packageManager 필드와 일치시킬 것), TS 6.0.x, Vite 8(Rolldown), Vitest 5, ESLint 10. **TypeScript 7은 올리지 말 것** — @typescript-eslint peer 범위가 `<6.1.0`이라 lint가 깨짐. 의존성은 전부 devDependencies라 업데이트만으로는 배포본에 영향 없음. Vite 8 빌드는 v0.3.4에서 처음 배포했고 제출 전 수동 확인 완료 (2026-12-04)
 - **dev와 prod Worker는 같은 Supabase DB를 쓴다** — dev 테스트 호출도 운영 `usage`/`analysis_history`에 기록됨. 테스트는 placeId를 비워서 하고(실제 장소 ID로 보내면 결과가 24h 캐시로 실사용자에게 나감) 끝나면 행을 지울 것
-- **릴리스 절차·다음 과제**는 `TODO.md` 참고 (`cws-description.txt` Changelog 선반영, 사용자 식별 개편 — 무료는 쿠키, Pro는 Google 로그인으로 결정 (2026-12-05), v0.3.4 게시 후 착수)
+- **dev 빌드 검증 시 주의**: `pnpm build`는 prod Worker에 붙는다. dev Worker로 확인하려면 `pnpm build:dev`를 쓰고, 운영과 같은 조건(호스트 권한)을 보려면 `dist/manifest.json`의 `host_permissions`에 dev Worker 주소를 임시로 추가한다 (2026-12-07 prod 빌드로 잘못 테스트해 혼선이 있었음)
+- **Worker 시크릿 `IP_HASH_SECRET`**: IP 상한 키용. 없으면 IP 상한이 조용히 꺼진다 (쿠키 식별은 동작). prod·dev 각각 설정
+- **릴리스 절차·다음 과제**는 `TODO.md` 참고 (`cws-description.txt` Changelog 선반영, 사용자 식별 개편 — 1단계 쿠키는 v0.3.5로 구현, 2단계 Pro Google 로그인은 미착수)
 
 ## TODO
 

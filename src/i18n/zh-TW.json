@@ -109,5 +109,6 @@
   "welcomeTryButton": "用範例場所試試看",
   "welcomeTryHint": "Google Maps 會在新分頁開啟，請點擊右下角的按鈕。",
   "welcomeTryNoCharge": "範例場所的分析不計入每日使用次數。",
-  "welcomeFreeNote": "每天可免費分析 {count} 次"
+  "welcomeFreeNote": "每天可免費分析 {count} 次",
+  "welcomeCookieNote": "為了套用每日免費次數限制，我們會在瀏覽器 Cookie 中儲存一個匿名識別碼，它不會與您的個人身分連結。"
 }

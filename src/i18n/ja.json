@@ -109,5 +109,6 @@
   "welcomeTryButton": "サンプルの場所で試す",
   "welcomeTryHint": "Google Mapsが新しいタブで開きます。右下のボタンをクリックしてください。",
   "welcomeTryNoCharge": "サンプルの場所の分析は使用回数にカウントされません。",
-  "welcomeFreeNote": "無料で1日{count}回まで分析できます"
+  "welcomeFreeNote": "無料で1日{count}回まで分析できます",
+  "welcomeCookieNote": "1日の無料回数を適用するため、匿名のIDをブラウザのCookieに保存します。個人を特定する情報とは紐づきません。"
 }

@@ -8,7 +8,8 @@ const WELCOME_KEYS = [
   'welcomeTryButton',
   'welcomeTryHint',
   'welcomeTryNoCharge',
-  'welcomeFreeNote'
+  'welcomeFreeNote',
+  'welcomeCookieNote'
 ]
 const localeFiles = readdirSync(I18N_DIR).filter((f) => f.endsWith('.json'))
 

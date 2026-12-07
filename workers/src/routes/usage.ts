@@ -2,8 +2,19 @@ import type { Env } from '../index'
 import { supabaseQuery, supabaseRpc } from '../lib/supabase'
 import { extractIdentity } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
+import { UUID_REGEX } from '../lib/validate'
+import { readUsageCookie, resolveUsageKey, resolveIpUsageKey } from '../lib/usage-key'
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DEFAULT_FREE_IP_DAILY_LIMIT = 15
+
+async function readCount(env: Env, key: string, dateKey: string): Promise<number> {
+  const result = (await supabaseQuery(
+    env,
+    `usage?device_id=eq.${encodeURIComponent(key)}&date_key=eq.${dateKey}&select=count`,
+    { headers: { Accept: 'application/json' } }
+  )) as Array<{ count: number }>
+  return result?.[0]?.count ?? 0
+}
 
 export async function handleUsage(
   request: Request,
@@ -18,9 +29,18 @@ export async function handleUsage(
     const url = new URL(request.url)
     const installId = identity.deviceId
 
-    // 사용량 이관 (구매복원 시 이전 installId → 현재 installId)
+    // 사용량은 쿠키 ID 기준, 쿠키가 없으면 installId 기준 (lib/usage-key.ts)
+    const usageKey = resolveUsageKey(readUsageCookie(request.headers.get('Cookie')), installId)
+
+    // 사용량 이관 (구매복원 시 이전 installId → 현재 installId).
+    // 쿠키로 세는 중이면 재설치해도 키가 그대로라 이관이 필요 없고, 이관하면 쿠키 키의 행이 지워질 수 있어 건너뛴다.
     const migrateFrom = url.searchParams.get('migrate')
-    if (migrateFrom && UUID_REGEX.test(migrateFrom) && migrateFrom !== installId) {
+    if (
+      usageKey.key === installId &&
+      migrateFrom &&
+      UUID_REGEX.test(migrateFrom) &&
+      migrateFrom !== installId
+    ) {
       try {
         await supabaseRpc(env, 'migrate_usage', {
           p_old_device_id: migrateFrom,
@@ -36,13 +56,26 @@ export async function handleUsage(
     const isPro = await checkPremium(installId, env, skipCache)
     const limit = isPro ? parseInt(env.PRO_DAILY_LIMIT, 10) : parseInt(env.FREE_DAILY_LIMIT, 10)
 
-    const filter = `device_id=eq.${encodeURIComponent(identity.deviceId)}`
+    const count = await readCount(env, usageKey.key, today)
+    let remaining = Math.max(0, limit - count)
 
-    const result = (await supabaseQuery(env, `usage?${filter}&date_key=eq.${today}&select=count`, {
-      headers: { Accept: 'application/json' }
-    })) as Array<{ count: number }>
-
-    const count = result?.[0]?.count ?? 0
+    // 쿠키 없는 무료 요청은 IP 일일 상한도 적용되므로 남은 횟수에 반영한다 (analyze와 같은 조건)
+    if (!isPro && usageKey.source === 'install') {
+      try {
+        const ipKey = await resolveIpUsageKey(
+          request.headers.get('CF-Connecting-IP'),
+          today,
+          env.IP_HASH_SECRET
+        )
+        if (ipKey) {
+          const ipLimit = parseInt(env.FREE_IP_DAILY_LIMIT ?? '', 10) || DEFAULT_FREE_IP_DAILY_LIMIT
+          const ipCount = await readCount(env, ipKey, today)
+          remaining = Math.min(remaining, Math.max(0, ipLimit - ipCount))
+        }
+      } catch {
+        /* IP 상한 조회 실패해도 기기 기준 값으로 응답 */
+      }
+    }
 
     return jsonResponse({
       success: true,
@@ -50,7 +83,9 @@ export async function handleUsage(
         count,
         limit,
         isPro,
-        remaining: Math.max(0, limit - count)
+        remaining,
+        // 진단용: 이번 요청을 쿠키로 식별했는지 installId로 식별했는지
+        identifiedBy: usageKey.source
       }
     })
   } catch (err) {

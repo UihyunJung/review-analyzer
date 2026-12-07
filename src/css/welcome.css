@@ -34,6 +34,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .try-hint { margin-top: 12px; font-size: 13px; color: #666; line-height: 1.5; }
 .no-charge-note { margin-top: 6px; font-size: 13px; font-weight: 600; color: #2e7d32; line-height: 1.5; }
 .free-note { margin-top: 6px; font-size: 12px; color: #999; }
+.cookie-note { margin: 14px auto 0; max-width: 440px; font-size: 11px; color: #999; line-height: 1.5; }
 
 @media (max-width: 600px) {
   body { padding: 20px 12px; }

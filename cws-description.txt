@@ -87,6 +87,8 @@ Your privacy matters. This extension:
 • Does NOT track your browsing history
 • Only sends review text to our server when you click "Analyze"
 • Uses a random installation ID (not linked to your identity) for usage tracking
+• Stores that random ID in a browser cookie so the daily limit carries over if you reinstall (you can clear it in your browser's cookie settings)
+• If that cookie is unavailable, a one-way hash of your IP address that changes daily is used for the limit — the IP address itself is never stored
 
 Full privacy policy: https://paddle-extensions-backend.vercel.app/privacy-review-analyzer.html
 
@@ -105,6 +107,12 @@ Pro subscriptions are managed through Paddle. Cancel anytime.
 Have questions or feedback? Visit our support page or leave a review — we read every one.
 
 ## Changelog
+
+### v0.3.5 (December 2026)
+• Your daily usage count now carries over when you
+reinstall the extension (kept in a browser cookie
+with an anonymous ID — see Privacy)
+• No new permissions
 
 ### v0.3.4 (December 2026)
 • New welcome page after install: a 3-step guide

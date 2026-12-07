@@ -109,5 +109,6 @@
   "welcomeTryButton": "Probar con un lugar de ejemplo",
   "welcomeTryHint": "Google Maps se abre en una pestaña nueva. Haz clic en el botón de la esquina inferior derecha.",
   "welcomeTryNoCharge": "El análisis del lugar de ejemplo no cuenta para tu uso diario.",
-  "welcomeFreeNote": "{count} análisis gratuitos al día"
+  "welcomeFreeNote": "{count} análisis gratuitos al día",
+  "welcomeCookieNote": "Para aplicar el límite gratuito diario, se guarda un identificador anónimo en una cookie del navegador. No está vinculado a tu identidad."
 }

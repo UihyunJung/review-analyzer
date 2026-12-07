@@ -109,5 +109,6 @@
   "welcomeTryButton": "Essayer avec un lieu d’exemple",
   "welcomeTryHint": "Google Maps s’ouvre dans un nouvel onglet. Cliquez sur le bouton en bas à droite.",
   "welcomeTryNoCharge": "L’analyse du lieu d’exemple n’est pas décomptée de votre quota quotidien.",
-  "welcomeFreeNote": "{count} analyses gratuites par jour"
+  "welcomeFreeNote": "{count} analyses gratuites par jour",
+  "welcomeCookieNote": "Pour appliquer la limite gratuite quotidienne, un identifiant anonyme est enregistré dans un cookie du navigateur. Il n’est pas lié à votre identité."
 }

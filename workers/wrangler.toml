@@ -11,6 +11,7 @@ GEMINI_MODEL = "gemini-2.5-flash-lite"
 PROMPT_VERSION = "v2"
 FREE_DAILY_LIMIT = "3"
 PRO_DAILY_LIMIT = "50"
+FREE_IP_DAILY_LIMIT = "15"
 PADDLE_BACKEND_URL = "https://paddle-extensions-backend.vercel.app"
 ENV_LABEL = "production"
 
@@ -22,6 +23,7 @@ GEMINI_MODEL = "gemini-2.5-flash-lite"
 PROMPT_VERSION = "v2"
 FREE_DAILY_LIMIT = "3"
 PRO_DAILY_LIMIT = "50"
+FREE_IP_DAILY_LIMIT = "15"
 PADDLE_BACKEND_URL = "https://paddle-extensions-backend-git-sandbox-euihyun-jungs-projects.vercel.app"
 ENV_LABEL = "dev"
 
@@ -30,5 +32,6 @@ ENV_LABEL = "dev"
 # SUPABASE_URL
 # SUPABASE_SERVICE_ROLE_KEY
 # GEMINI_PROXY_SECRET — Vercel /api/gemini 프록시 인증 (Vercel env와 동일 값)
+# IP_HASH_SECRET — 쿠키 없는 무료 요청의 IP 일일 상한 키(HMAC)용. 미설정 시 IP 상한을 건너뜀
 # TELEGRAM_BOT_TOKEN — 운영 알림용 (선택, 미설정 시 알림 no-op)
 # TELEGRAM_CHAT_ID — 운영 알림용 (선택)

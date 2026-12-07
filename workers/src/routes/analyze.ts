@@ -14,6 +14,7 @@ import {
 import { extractIdentity, AuthError } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
 import { collectSummaryText, outputMatchesLang } from '../lib/output-language'
+import { readUsageCookie, resolveUsageKey, resolveIpUsageKey } from '../lib/usage-key'
 
 // 응답 스키마:
 // 성공:     { success: true, data: {...} }
@@ -21,6 +22,7 @@ import { collectSummaryText, outputMatchesLang } from '../lib/output-language'
 // Gemini:   { success: false, errorCode: 'GEMINI_OVERLOADED' | 'GEMINI_RATE_LIMIT' | 'GEMINI_NOT_FOUND' | 'GEMINI_ERROR' }
 // 파싱실패: { success: false, errorCode: 'PARSE_FAILED' }
 // 기타:     { success: false, error: string }  — validation/auth 등 (errorCode 없음)
+// 한도초과에는 기기(쿠키/installId) 한도와, 쿠키 없는 무료 요청의 IP 일일 상한이 모두 포함된다 (응답은 같다)
 // 상호배타: exceeded와 errorCode는 동시 존재 불가
 
 const MAX_REVIEWS = 50
@@ -152,6 +154,9 @@ function buildUserMessage(reviews: Review[], lang: string): string {
 // 클라이언트 src/js/config.js 의 SAMPLE_PLACE_ID / SAMPLE_PLACE_URL 과 같은 장소여야 한다.
 const USAGE_EXEMPT_PLACE_IDS = new Set(['0x3442abb6e8257741:0x51d2055f43274319'])
 
+// 쿠키 없는 무료 요청에 거는 IP당 일일 상한의 기본값 (env.FREE_IP_DAILY_LIMIT로 조정)
+const DEFAULT_FREE_IP_DAILY_LIMIT = 15
+
 // 출력 언어가 어긋났을 때의 재생성 횟수 상한 (첫 호출 제외)
 const MAX_LANG_RETRIES = 2
 
@@ -220,6 +225,21 @@ export async function handleAnalyze(
     const lang = LANG_NAMES[body.lang || 'en'] ? body.lang || 'en' : 'en'
     const usageExempt = USAGE_EXEMPT_PLACE_IDS.has(placeId)
 
+    // 사용량은 쿠키 ID 기준, 쿠키가 없으면 installId 기준으로 센다 (lib/usage-key.ts).
+    // Pro 확인과 히스토리는 installId 그대로다.
+    const usageKey = resolveUsageKey(readUsageCookie(request.headers.get('Cookie')), installId)
+    // 이번 요청에서 카운트를 올린 키들 — 분석이 실패하면 전부 되돌린다
+    const chargedKeys: string[] = []
+    const refundUsage = async () => {
+      for (const key of chargedKeys.splice(0)) {
+        try {
+          await supabaseRpc(env, 'decrement_usage', { p_device_id: key })
+        } catch (err) {
+          console.error('[Rollback failed]', err)
+        }
+      }
+    }
+
     // 5. 캐시 확인 — 같은 place_id + site + lang + isPro의 24시간 이내 분석 결과 재사용
     let cachedSummary: Record<string, unknown> | null = null
     let cachedModel = ''
@@ -258,7 +278,7 @@ export async function handleAnalyze(
       // 6. 사용량 카운트 (캐시 미스일 때만). 안내 페이지의 예시 장소는 차감하지 않는다.
       if (!usageExempt) {
         const limit = isPro ? parseInt(env.PRO_DAILY_LIMIT, 10) : parseInt(env.FREE_DAILY_LIMIT, 10)
-        const usageParams = { p_device_id: identity.deviceId, p_limit: limit }
+        const usageParams = { p_device_id: usageKey.key, p_limit: limit }
         const usageResult = (await supabaseRpc(env, 'increment_usage', usageParams)) as Array<{
           new_count: number
           exceeded: boolean
@@ -269,6 +289,38 @@ export async function handleAnalyze(
             { success: false, exceeded: true, error: 'Daily analysis limit reached' },
             402
           )
+        }
+        chargedKeys.push(usageKey.key)
+
+        // 6.5 쿠키가 없는 무료 요청은 IP당 일일 상한을 추가로 건다 (재설치·쿠키 차단 우회 대응).
+        // 안전망이므로 적용할 수 없거나(IP 모름, 시크릿 미설정) 실패하면 막지 않고 진행한다.
+        if (!isPro && usageKey.source === 'install') {
+          if (!env.IP_HASH_SECRET) console.warn('[IP cap] IP_HASH_SECRET not set — skipped')
+          try {
+            const ipKey = await resolveIpUsageKey(
+              request.headers.get('CF-Connecting-IP'),
+              new Date().toISOString().split('T')[0],
+              env.IP_HASH_SECRET
+            )
+            if (ipKey) {
+              const ipLimit =
+                parseInt(env.FREE_IP_DAILY_LIMIT ?? '', 10) || DEFAULT_FREE_IP_DAILY_LIMIT
+              const ipResult = (await supabaseRpc(env, 'increment_usage', {
+                p_device_id: ipKey,
+                p_limit: ipLimit
+              })) as Array<{ new_count: number; exceeded: boolean }>
+              if (ipResult[0]?.exceeded) {
+                await refundUsage()
+                return jsonResponse(
+                  { success: false, exceeded: true, error: 'Daily analysis limit reached' },
+                  402
+                )
+              }
+              chargedKeys.push(ipKey)
+            }
+          } catch (err) {
+            console.error('[IP cap failed]', err)
+          }
         }
       }
 
@@ -283,13 +335,7 @@ export async function handleAnalyze(
         geminiText = result.text
         model = result.model
       } catch (err) {
-        try {
-          if (!usageExempt) {
-            await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
-          }
-        } catch {
-          console.error('[Rollback failed]', err)
-        }
+        await refundUsage()
         // 운영자 알림 (fire-and-forget — 사용자 응답에 영향 없음)
         if (err instanceof GeminiError) {
           const errorCode = geminiStatusToErrorCode(err.status)
@@ -319,13 +365,7 @@ export async function handleAnalyze(
           try {
             analysisResult = JSON.parse(jsonMatch[0])
           } catch {
-            try {
-              if (!usageExempt) {
-                await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
-              }
-            } catch {
-              /* ignore */
-            }
+            await refundUsage()
             reportGeminiFailure(env, ctx, classifyParseError(), {
               status: 502,
               errorCode: 'PARSE_FAILED',
@@ -334,13 +374,7 @@ export async function handleAnalyze(
             return errorCodeResponse('PARSE_FAILED', 502)
           }
         } else {
-          try {
-            if (!usageExempt) {
-              await supabaseRpc(env, 'decrement_usage', { p_device_id: identity.deviceId })
-            }
-          } catch {
-            /* ignore */
-          }
+          await refundUsage()
           reportGeminiFailure(env, ctx, classifyParseError(), {
             status: 502,
             errorCode: 'PARSE_FAILED',
