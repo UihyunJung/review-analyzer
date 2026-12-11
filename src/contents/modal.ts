@@ -1,4 +1,5 @@
 import { t } from '../js/i18n.js'
+import { STORAGE_KEYS } from '../js/config.js'
 import type { PlaceInfo } from '../lib/types'
 
 import modalCss from '../css/modal.css?inline'
@@ -176,6 +177,42 @@ function refreshStaticLabels() {
   shadowRoot?.querySelectorAll<HTMLElement>('[data-i18n]').forEach((element) => {
     element.textContent = t(element.dataset.i18n!)
   })
+  syncSignInPrompts()
+}
+
+// 결제 버튼 아래의 로그인 입구: 재설치했거나 다른 기기에서 쓰는 구독자가
+// 다시 결제해야 한다고 오해하지 않게 한다. 로그인한 설치에는 숨긴다.
+function createSignInPrompt(): HTMLElement {
+  const row = document.createElement('p')
+  row.className = 'signin-prompt'
+  row.style.display = 'none'
+  const label = document.createElement('span')
+  setStaticLabel(label, 'alreadySubscribed')
+  const link = document.createElement('button')
+  link.className = 'signin-link'
+  setStaticLabel(link, 'signInWithGoogle')
+  link.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'OPEN_SIGNIN' })
+  })
+  row.append(label, ' ', link)
+  setSignInPromptVisibility([row])
+  return row
+}
+
+function setSignInPromptVisibility(rows: HTMLElement[]) {
+  if (!rows.length) return
+  chrome.storage.local
+    .get(STORAGE_KEYS.ACCOUNT_EMAIL)
+    .then((data) => {
+      const signedIn = typeof data[STORAGE_KEYS.ACCOUNT_EMAIL] === 'string'
+      for (const row of rows) row.style.display = signedIn ? 'none' : ''
+    })
+    .catch(() => {})
+}
+
+function syncSignInPrompts() {
+  if (!shadowRoot) return
+  setSignInPromptVisibility([...shadowRoot.querySelectorAll<HTMLElement>('.signin-prompt')])
 }
 
 function buildResultDOM(root: HTMLElement) {
@@ -339,6 +376,7 @@ function buildResultDOM(root: HTMLElement) {
   proGateBtns.appendChild(proMonthlyBtn)
   proGateBtns.appendChild(proAnnualBtn)
   proGate.appendChild(proGateBtns)
+  proGate.appendChild(createSignInPrompt())
   root.appendChild(proGate)
 
   // Language
@@ -1043,6 +1081,7 @@ export function showExceeded() {
   btnContainer.appendChild(monthlyBtn)
   btnContainer.appendChild(annualBtn)
   errorEl.appendChild(btnContainer)
+  errorEl.appendChild(createSignInPrompt())
 }
 
 export function hasResult(): boolean {

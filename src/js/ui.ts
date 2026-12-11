@@ -51,16 +51,18 @@ function updatePremiumUI() {
     upgradePanel.style.display = 'none'
     proPanel.style.display = 'none'
   }
+  // 헤더의 로그인 입구는 무료일 때만 보이므로 Pro 여부가 바뀌면 함께 갱신한다
+  updateAccountUI()
 }
 
-// 로그인 상태 표시: 로그인했으면 헤더에 이메일과 로그아웃, 안 했으면 업그레이드 패널에 로그인 버튼
+// 로그인 상태 표시: 로그인했으면 헤더에 이메일과 로그아웃.
+// 안 했으면 무료일 때는 헤더에 로그인 입구, Pro일 때는 Pro 패널에 로그인 버튼.
 function updateAccountUI() {
   const signedIn = accountEmail !== null
   el('account-row').style.display = signedIn ? 'flex' : 'none'
   el('account-email').textContent = accountEmail ?? ''
   el('account-email').title = accountEmail ?? ''
-  el('signin-action').style.display = signedIn ? 'none' : ''
-  el('signin-separator').style.display = signedIn ? 'none' : ''
+  el('signin-row').style.display = !signedIn && !isPremium ? 'flex' : 'none'
   el('btn-signin-pro').style.display = signedIn ? 'none' : 'block'
 }
 

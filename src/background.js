@@ -1,5 +1,5 @@
 import { API_BASE, WORKERS_BASE, STORAGE_KEYS, FREE_DAILY_LIMIT } from './js/config.js'
-import { openCheckout } from './js/subscription.js'
+import { openCheckout, openSignIn } from './js/subscription.js'
 
 // installId가 없으면 재생성 (storage 초기화 대응)
 async function ensureInstallId() {
@@ -99,6 +99,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'OPEN_CHECKOUT') {
     openCheckout(msg.plan || 'monthly').catch((err) => {
       console.error('[OPEN_CHECKOUT failed]', err)
+    })
+    return false
+  }
+
+  // 분석 패널의 로그인 링크 (content script는 탭을 열 수 없어 여기서 연다)
+  if (msg.type === 'OPEN_SIGNIN') {
+    openSignIn().catch((err) => {
+      console.error('[OPEN_SIGNIN failed]', err)
     })
     return false
   }

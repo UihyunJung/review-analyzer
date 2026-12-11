@@ -27,6 +27,11 @@
         <option value="it">Italiano</option>
       </select>
       </div>
+      <!-- 로그인 입구: 재설치했거나 다른 기기에서 쓰는 구독자가 바로 찾을 수 있게 헤더에 둔다 (무료 + 비로그인일 때만 표시) -->
+      <div id="signin-row" class="account-row" style="display:none">
+        <span data-i18n="alreadySubscribed">Already subscribed?</span>
+        <button id="btn-signin" class="link-btn" data-i18n="signInWithGoogle">Sign in with Google</button>
+      </div>
       <!-- 로그인한 Google 계정 (로그인했을 때만 표시) -->
       <div id="account-row" class="account-row" style="display:none">
         <span id="account-email" class="account-email"></span>
@@ -47,11 +52,6 @@
           <div class="paid-action">
             <button id="btn-verify" class="link-btn" data-i18n="verifyPurchase">Verify purchase</button>
             <p class="paid-action-desc" data-i18n="verifyDesc">If Pro isn't showing after payment</p>
-          </div>
-          <span class="separator" id="signin-separator">·</span>
-          <div class="paid-action" id="signin-action">
-            <button id="btn-signin" class="link-btn" data-i18n="signInWithGoogle">Sign in with Google</button>
-            <p class="paid-action-desc" data-i18n="restoreDesc">After reinstall or on another device</p>
           </div>
         </div>
         <p id="upgrade-message" class="upgrade-message"></p>
