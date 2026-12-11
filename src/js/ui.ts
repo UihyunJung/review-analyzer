@@ -1,11 +1,13 @@
 import { getDefaultLanguage, setLanguage, t, applyI18n } from './i18n.js'
 import { STORAGE_KEYS } from './config.js'
-import { checkPremium, openCheckout, restorePurchase, refreshStatus } from './subscription.js'
+import { checkPremium, openCheckout, openSignIn, signOut, refreshStatus } from './subscription.js'
 
 let isPremium = false
 let planType: string | null = null
 let expiresAt: string | null = null
 let subStatus: string | null = null
+// 로그인한 Google 계정의 이메일. 로그인하지 않았으면 null
+let accountEmail: string | null = null
 
 const el = (id: string) => document.getElementById(id)!
 // chrome.storage 값은 unknown — 비어있지 않은 문자열만 수용
@@ -51,6 +53,17 @@ function updatePremiumUI() {
   }
 }
 
+// 로그인 상태 표시: 로그인했으면 헤더에 이메일과 로그아웃, 안 했으면 업그레이드 패널에 로그인 버튼
+function updateAccountUI() {
+  const signedIn = accountEmail !== null
+  el('account-row').style.display = signedIn ? 'flex' : 'none'
+  el('account-email').textContent = accountEmail ?? ''
+  el('account-email').title = accountEmail ?? ''
+  el('signin-action').style.display = signedIn ? 'none' : ''
+  el('signin-separator').style.display = signedIn ? 'none' : ''
+  el('btn-signin-pro').style.display = signedIn ? 'none' : 'block'
+}
+
 function updateUsageUI(usage: { count: number; limit: number; remaining: number }) {
   const section = el('usage-section')
   const countEl = el('usage-count')
@@ -94,21 +107,26 @@ async function init() {
     STORAGE_KEYS.PLAN_TYPE,
     STORAGE_KEYS.EXPIRES_AT,
     STORAGE_KEYS.SUB_STATUS,
-    STORAGE_KEYS.SYNC_FAILED
+    STORAGE_KEYS.SYNC_FAILED,
+    STORAGE_KEYS.ACCOUNT_EMAIL
   ])
   planType = asString(subData[STORAGE_KEYS.PLAN_TYPE])
   expiresAt = asString(subData[STORAGE_KEYS.EXPIRES_AT])
   subStatus = asString(subData[STORAGE_KEYS.SUB_STATUS])
+  accountEmail = asString(subData[STORAGE_KEYS.ACCOUNT_EMAIL])
 
   updatePremiumUI()
+  updateAccountUI()
 
   // 사용량 로드
   chrome.runtime.sendMessage({ type: 'GET_USAGE' }, (response) => {
     if (response?.success && response.data) updateUsageUI(response.data)
   })
 
-  // 즉시 상태 갱신
+  // 즉시 상태 갱신 (로그인 탭에서 돌아온 직후에도 여기서 반영된다)
   refreshStatus().then((result) => {
+    accountEmail = result.accountEmail
+    updateAccountUI()
     if (result.premium !== isPremium || result.planType !== planType) {
       isPremium = result.premium
       planType = result.planType
@@ -158,8 +176,6 @@ function bindEvents() {
 
   el('btn-verify').addEventListener('click', async () => {
     const btn = el('btn-verify')
-    // verify 클릭 시 restore 섹션 닫기
-    el('restore-section').style.display = 'none'
     showMessage('', '')
     btn.textContent = t('verifying')
     try {
@@ -168,7 +184,9 @@ function bindEvents() {
       planType = result.planType
       expiresAt = result.expiresAt
       subStatus = result.status
+      accountEmail = result.accountEmail
       updatePremiumUI()
+      updateAccountUI()
       // 사용량도 갱신 (Pro 한도 반영, 캐시 무시)
       chrome.runtime.sendMessage({ type: 'GET_USAGE', refresh: true }, (response) => {
         if (response?.success && response.data) updateUsageUI(response.data)
@@ -187,46 +205,36 @@ function bindEvents() {
     btn.textContent = t('verifyPurchase')
   })
 
-  el('btn-restore-link').addEventListener('click', () => {
+  // 로그인: 결제 백엔드의 로그인 탭을 연다. 돌아와서 팝업을 다시 열면 상태가 반영된다.
+  const handleSignIn = async () => {
     showMessage('', '')
-    el('restore-section').style.display = 'flex'
-    ;(el('restore-email') as HTMLInputElement).focus()
-  })
-
-  el('btn-restore-cancel').addEventListener('click', () => {
-    el('restore-section').style.display = 'none'
-    showMessage('', '')
-  })
-
-  el('btn-restore-confirm').addEventListener('click', async () => {
-    const email = (el('restore-email') as HTMLInputElement).value.trim()
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showMessage(t('invalidEmail'), 'error')
-      return
-    }
-
-    const btn = el('btn-restore-confirm') as HTMLButtonElement
-    btn.disabled = true
-    showMessage(t('verifying'), '')
-
     try {
-      const result = await restorePurchase(email)
-      if (result.restored) {
-        isPremium = true
-        updatePremiumUI()
-        // 사용량도 갱신 (Pro 한도 반영, 캐시 무시 + 이전 사용량 이관)
-        chrome.runtime.sendMessage(
-          { type: 'GET_USAGE', refresh: true, migrate: result.previousInstallId || null },
-          (response) => {
-            if (response?.success && response.data) updateUsageUI(response.data)
-          }
-        )
-        showMessage(t('restoreSuccess'), 'success')
-      } else {
-        const msg = result.reason === 'cooldown' ? t('cooldownMessage') : t('restoreFail')
-        showMessage(msg, 'error')
-      }
+      await openSignIn()
     } catch {
+      showMessage(t('networkError'), 'error')
+    }
+  }
+  el('btn-signin').addEventListener('click', handleSignIn)
+  el('btn-signin-pro').addEventListener('click', handleSignIn)
+
+  // 로그아웃: 이 설치와 계정의 연결만 끊는다. 실패하면 화면 상태를 바꾸지 않는다.
+  el('btn-signout').addEventListener('click', async () => {
+    const btn = el('btn-signout') as HTMLButtonElement
+    btn.disabled = true
+    try {
+      const result = await signOut()
+      isPremium = result.premium
+      planType = result.planType
+      expiresAt = result.expiresAt
+      subStatus = result.status
+      accountEmail = result.accountEmail
+      updatePremiumUI()
+      updateAccountUI()
+      chrome.runtime.sendMessage({ type: 'GET_USAGE', refresh: true }, (response) => {
+        if (response?.success && response.data) updateUsageUI(response.data)
+      })
+    } catch {
+      el('upgrade-panel').style.display = 'block'
       showMessage(t('networkError'), 'error')
     }
     btn.disabled = false
@@ -252,6 +260,10 @@ function bindEvents() {
       chrome.runtime.sendMessage({ type: 'GET_USAGE', refresh: true }, (response) => {
         if (response?.success && response.data) updateUsageUI(response.data)
       })
+    }
+    if (changes[STORAGE_KEYS.ACCOUNT_EMAIL]) {
+      accountEmail = asString(changes[STORAGE_KEYS.ACCOUNT_EMAIL].newValue)
+      updateAccountUI()
     }
     if (changes[STORAGE_KEYS.SYNC_FAILED]) {
       el('sync-notice').style.display = changes[STORAGE_KEYS.SYNC_FAILED].newValue

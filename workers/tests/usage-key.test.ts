@@ -3,13 +3,21 @@ import {
   readUsageCookie,
   buildUsageCookie,
   resolveUsageKey,
+  resolveOwnerKey,
   ipUsageKey,
   resolveIpUsageKey
 } from '../src/lib/usage-key'
-import { UUID_REGEX } from '../src/lib/validate'
+import {
+  UUID_REGEX,
+  isServerMadeKey,
+  isAccountUsageKey,
+  validateDeviceId
+} from '../src/lib/validate'
 
 const ID_A = '11111111-2222-4333-8444-555555555555'
 const ID_B = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+const ACCOUNT_KEY = 'cccccccc-dddd-9eee-8fff-000000000000'
+const IP_SHAPED_KEY = 'cccccccc-dddd-8eee-8fff-000000000000'
 
 describe('readUsageCookie', () => {
   it('returns null when there is no usable cookie', () => {
@@ -45,6 +53,57 @@ describe('resolveUsageKey', () => {
 
   it('falls back to the install id', () => {
     expect(resolveUsageKey(null, ID_B)).toEqual({ key: ID_B, source: 'install' })
+  })
+
+  it('counts a signed-in Pro by the account key, over the cookie', () => {
+    const pro = { isPro: true, accountKey: ACCOUNT_KEY }
+    expect(resolveUsageKey(ID_A, ID_B, pro)).toEqual({ key: ACCOUNT_KEY, source: 'account' })
+    expect(resolveUsageKey(null, ID_B, pro)).toEqual({ key: ACCOUNT_KEY, source: 'account' })
+  })
+
+  it('keeps a signed-in free user on the cookie, so devices do not share the free quota', () => {
+    const free = { isPro: false, accountKey: ACCOUNT_KEY }
+    expect(resolveUsageKey(ID_A, ID_B, free)).toEqual({ key: ID_A, source: 'cookie' })
+    expect(resolveUsageKey(null, ID_B, free)).toEqual({ key: ID_B, source: 'install' })
+  })
+
+  it('keeps a Pro that is not signed in on the cookie or install id', () => {
+    const legacyPro = { isPro: true, accountKey: null }
+    expect(resolveUsageKey(ID_A, ID_B, legacyPro)).toEqual({ key: ID_A, source: 'cookie' })
+  })
+})
+
+describe('resolveOwnerKey', () => {
+  it('uses the account key when signed in, the install id otherwise', () => {
+    expect(resolveOwnerKey(ID_B, ACCOUNT_KEY)).toBe(ACCOUNT_KEY)
+    expect(resolveOwnerKey(ID_B, null)).toBe(ID_B)
+  })
+})
+
+describe('server-made keys', () => {
+  it('tells account keys (9) and IP keys (8) from install ids (4)', () => {
+    expect(isServerMadeKey(ACCOUNT_KEY)).toBe(true)
+    expect(isServerMadeKey(IP_SHAPED_KEY)).toBe(true)
+    expect(isServerMadeKey(ID_A)).toBe(false)
+  })
+
+  it('accepts only a 9-versioned UUID as an account key', () => {
+    expect(isAccountUsageKey(ACCOUNT_KEY)).toBe(true)
+    expect(isAccountUsageKey(ID_A)).toBe(false)
+    expect(isAccountUsageKey(IP_SHAPED_KEY)).toBe(false)
+    expect(isAccountUsageKey('acct_abc')).toBe(false)
+    expect(isAccountUsageKey(null)).toBe(false)
+  })
+
+  it('rejects a server-made key sent as the device id', () => {
+    expect(() => validateDeviceId(ACCOUNT_KEY)).toThrow()
+    expect(() => validateDeviceId(IP_SHAPED_KEY)).toThrow()
+    expect(validateDeviceId(ID_A)).toBe(ID_A)
+  })
+
+  it('ignores a server-made key sent as the usage cookie', () => {
+    expect(readUsageCookie(`pra_uid=${ACCOUNT_KEY}`)).toBeNull()
+    expect(readUsageCookie(`pra_uid=${IP_SHAPED_KEY}`)).toBeNull()
   })
 })
 

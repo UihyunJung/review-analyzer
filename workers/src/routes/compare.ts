@@ -2,8 +2,8 @@ import type { Env } from '../index'
 import { supabaseQuery } from '../lib/supabase'
 import { extractIdentity } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { UUID_REGEX } from '../lib/validate'
+import { resolveOwnerKey } from '../lib/usage-key'
 
 interface CompareBody {
   ids: string[]
@@ -18,11 +18,12 @@ export async function handleCompare(
   try {
     const identity = extractIdentity(request)
     const installId = identity.deviceId
-    const isPro = await checkPremium(installId, env)
+    const { isPro, accountKey } = await checkPremium(installId, env)
 
     if (!isPro) {
       return errorResponse('Pro subscription required', 403)
     }
+    const ownerKey = resolveOwnerKey(installId, accountKey)
 
     const body = (await request.json()) as CompareBody
 
@@ -35,8 +36,8 @@ export async function handleCompare(
       return errorResponse('Invalid id values', 400)
     }
 
-    // 두 row 모두 device_id 소유권 확인
-    const query = `analysis_history?id=in.(${id1},${id2})&device_id=eq.${encodeURIComponent(installId)}&select=id,place_name,place_category,summary,review_count,created_at`
+    // 두 row 모두 소유권 확인 (로그인했으면 계정, 아니면 설치)
+    const query = `analysis_history?id=in.(${id1},${id2})&device_id=eq.${encodeURIComponent(ownerKey)}&select=id,place_name,place_category,summary,review_count,created_at`
     const result = (await supabaseQuery(env, query)) as Array<Record<string, unknown>>
 
     if (!result || result.length !== 2) {

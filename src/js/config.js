@@ -3,6 +3,9 @@ export const API_BASE =
 export const WORKERS_BASE =
   import.meta.env.VITE_WORKERS_BASE || 'https://place-review-api.uihyun-jung.workers.dev'
 
+// 결제 백엔드가 여러 확장을 구분하는 이름 (lib/prices.js 의 APPS 키)
+export const APP_ID = 'review_analyzer'
+
 export const FREE_DAILY_LIMIT = 3
 export const MAX_REVIEWS = 50
 export const MAX_REVIEW_LENGTH = 500
@@ -23,6 +26,8 @@ export const STORAGE_KEYS = {
   EXPIRES_AT: 'pra_expires_at',
   SUB_STATUS: 'pra_sub_status',
   SYNC_FAILED: 'pra_sync_failed',
+  // 로그인한 Google 계정의 이메일 (표시용). 로그인하지 않았으면 null
+  ACCOUNT_EMAIL: 'pra_account_email',
   LAST_ANALYSIS: 'pra_last_analysis',
   USAGE_CACHE: 'pra_usage_cache',
   LANGUAGE: 'pra_language'

@@ -56,14 +56,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         STORAGE_KEYS.PREMIUM,
         STORAGE_KEYS.PLAN_TYPE,
         STORAGE_KEYS.EXPIRES_AT,
-        STORAGE_KEYS.SUB_STATUS
+        STORAGE_KEYS.SUB_STATUS,
+        STORAGE_KEYS.ACCOUNT_EMAIL
       ]
       const data = await chrome.storage.local.get(keys)
       sendResponse({
         premium: data[STORAGE_KEYS.PREMIUM],
         planType: data[STORAGE_KEYS.PLAN_TYPE],
         expiresAt: data[STORAGE_KEYS.EXPIRES_AT],
-        status: data[STORAGE_KEYS.SUB_STATUS]
+        status: data[STORAGE_KEYS.SUB_STATUS],
+        accountEmail: data[STORAGE_KEYS.ACCOUNT_EMAIL] ?? null
       })
     })
     return true
@@ -75,7 +77,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'GET_USAGE') {
-    handleGetUsage(sendResponse, msg.refresh, msg.migrate)
+    handleGetUsage(sendResponse, msg.refresh)
     return true
   }
 
@@ -117,12 +119,14 @@ async function checkSubscriptionStatus(force = false) {
     const res = await fetch(`${API_BASE}/api/status?id=${installId}`)
     if (!res.ok) throw new Error('API error')
 
-    const { premium, planType, expiresAt, status } = await res.json()
+    // account: Google 계정으로 로그인한 설치면 { email }, 아니면 null (구독은 계정에 연결된다)
+    const { premium, planType, expiresAt, status, account } = await res.json()
     await chrome.storage.local.set({
       [STORAGE_KEYS.PREMIUM]: premium,
       [STORAGE_KEYS.PLAN_TYPE]: planType,
       [STORAGE_KEYS.EXPIRES_AT]: expiresAt,
       [STORAGE_KEYS.SUB_STATUS]: status,
+      [STORAGE_KEYS.ACCOUNT_EMAIL]: typeof account?.email === 'string' ? account.email : null,
       [STORAGE_KEYS.SYNC_FAILED]: false
     })
   } catch {
@@ -241,14 +245,10 @@ async function handleComparePlaces(ids, sendResponse) {
 }
 
 // === 사용량 핸들러 ===
-async function handleGetUsage(sendResponse, refresh = false, migrate = null) {
+async function handleGetUsage(sendResponse, refresh = false) {
   try {
     const installId = await ensureInstallId()
-    const params = new URLSearchParams()
-    if (refresh) params.set('refresh', 'true')
-    if (migrate) params.set('migrate', migrate)
-    const qs = params.toString()
-    const url = qs ? `${WORKERS_BASE}/usage?${qs}` : `${WORKERS_BASE}/usage`
+    const url = refresh ? `${WORKERS_BASE}/usage?refresh=true` : `${WORKERS_BASE}/usage`
     const res = await fetch(url, {
       credentials: USAGE_CREDENTIALS,
       headers: { 'X-Device-ID': installId }

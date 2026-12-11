@@ -4,9 +4,12 @@
 // - 쿠키 값은 "쿠키가 없던 첫 요청의 installId"다 (새 ID를 만들지 않아 기존 usage 행과 이어진다).
 // - 쿠키가 없으면(서드파티 쿠키 차단, 시크릿 창, 구버전 확장) installId로 세고,
 //   무료 사용자는 IP 키로 일일 상한을 추가로 건다.
-// Pro 확인·결제·히스토리는 계속 installId 기준이다 — 여기서 다루지 않는다.
+// - Google 계정으로 로그인한 Pro는 계정 키로 센다 (여러 기기·재설치에서 한 계정의 한도를 함께 쓴다).
+//   무료 사용자는 로그인해도 쿠키 기준이다 — 로그인했다고 여러 기기의 무료 횟수가 합쳐지지 않게.
+// - 히스토리는 로그인했으면 계정 키, 아니면 installId에 저장한다 (resolveOwnerKey).
+// Pro 확인·결제는 installId로 결제 백엔드에 묻는다 (lib/premium.ts).
 
-import { UUID_REGEX } from './validate'
+import { UUID_REGEX, isServerMadeKey } from './validate'
 
 export const USAGE_COOKIE_NAME = 'pra_uid'
 // Chrome은 쿠키 수명을 400일로 제한한다. 응답마다 다시 내려 수명을 갱신한다.
@@ -14,7 +17,7 @@ const USAGE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60
 
 export interface UsageKey {
   key: string
-  source: 'cookie' | 'install'
+  source: 'cookie' | 'install' | 'account'
 }
 
 /** Cookie 헤더에서 사용량 식별자를 꺼낸다. 없거나 UUID 형식이 아니면 null. */
@@ -25,7 +28,8 @@ export function readUsageCookie(cookieHeader: string | null): string | null {
     if (eq === -1) continue
     if (part.slice(0, eq).trim() !== USAGE_COOKIE_NAME) continue
     const value = part.slice(eq + 1).trim()
-    return UUID_REGEX.test(value) ? value.toLowerCase() : null
+    // 서버가 만든 키(IP 키·계정 키)를 쿠키로 보내 남의 카운트를 쓰는 것은 받지 않는다
+    return UUID_REGEX.test(value) && !isServerMadeKey(value) ? value.toLowerCase() : null
   }
   return null
 }
@@ -35,8 +39,20 @@ export function buildUsageCookie(id: string): string {
   return `${USAGE_COOKIE_NAME}=${id}; Max-Age=${USAGE_COOKIE_MAX_AGE}; Path=/; Secure; HttpOnly; SameSite=None`
 }
 
-export function resolveUsageKey(cookieId: string | null, installId: string): UsageKey {
+export function resolveUsageKey(
+  cookieId: string | null,
+  installId: string,
+  entitlement?: { isPro: boolean; accountKey: string | null }
+): UsageKey {
+  if (entitlement?.isPro && entitlement.accountKey) {
+    return { key: entitlement.accountKey, source: 'account' }
+  }
   return cookieId ? { key: cookieId, source: 'cookie' } : { key: installId, source: 'install' }
+}
+
+/** 히스토리·비교의 소유 키. 로그인했으면(무료여도) 계정 키라서 재설치·다른 기기에서도 이어진다. */
+export function resolveOwnerKey(installId: string, accountKey: string | null): string {
+  return accountKey ?? installId
 }
 
 /**

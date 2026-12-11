@@ -27,6 +27,11 @@
         <option value="it">Italiano</option>
       </select>
       </div>
+      <!-- 로그인한 Google 계정 (로그인했을 때만 표시) -->
+      <div id="account-row" class="account-row" style="display:none">
+        <span id="account-email" class="account-email"></span>
+        <button id="btn-signout" class="link-btn" data-i18n="signOut">Sign out</button>
+      </div>
     </header>
 
     <!-- 업그레이드 패널 (배지 클릭 시 토글, 기본 숨김) -->
@@ -43,17 +48,10 @@
             <button id="btn-verify" class="link-btn" data-i18n="verifyPurchase">Verify purchase</button>
             <p class="paid-action-desc" data-i18n="verifyDesc">If Pro isn't showing after payment</p>
           </div>
-          <span class="separator">·</span>
-          <div class="paid-action">
-            <button id="btn-restore-link" class="link-btn" data-i18n="restoreLink">Restore purchase</button>
+          <span class="separator" id="signin-separator">·</span>
+          <div class="paid-action" id="signin-action">
+            <button id="btn-signin" class="link-btn" data-i18n="signInWithGoogle">Sign in with Google</button>
             <p class="paid-action-desc" data-i18n="restoreDesc">After reinstall or on another device</p>
-          </div>
-        </div>
-        <div id="restore-section" class="restore-section" style="display:none">
-          <input type="email" id="restore-email" data-i18n-placeholder="emailPlaceholder" placeholder="Email used for purchase">
-          <div class="restore-buttons">
-            <button id="btn-restore-confirm" class="small-btn" data-i18n="restore">Restore</button>
-            <button id="btn-restore-cancel" class="small-btn secondary" data-i18n="cancel">Cancel</button>
           </div>
         </div>
         <p id="upgrade-message" class="upgrade-message"></p>
@@ -63,6 +61,8 @@
     <!-- Pro 정보 패널 (배지 클릭 시 토글, 기본 숨김) -->
     <div id="pro-panel" class="pro-panel" style="display:none">
       <p id="pro-panel-text"></p>
+      <!-- 로그인 도입 전에 결제한 구독을 계정에 연결하는 입구 (로그인하지 않은 Pro에게만 표시) -->
+      <button id="btn-signin-pro" class="link-btn pro-signin" data-i18n="signInWithGoogle" style="display:none">Sign in with Google</button>
     </div>
 
     <!-- 동기화 실패 알림 -->

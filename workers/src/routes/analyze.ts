@@ -14,7 +14,12 @@ import {
 import { extractIdentity, AuthError } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
 import { collectSummaryText, outputMatchesLang } from '../lib/output-language'
-import { readUsageCookie, resolveUsageKey, resolveIpUsageKey } from '../lib/usage-key'
+import {
+  readUsageCookie,
+  resolveUsageKey,
+  resolveOwnerKey,
+  resolveIpUsageKey
+} from '../lib/usage-key'
 
 // 응답 스키마:
 // 성공:     { success: true, data: {...} }
@@ -219,15 +224,21 @@ export async function handleAnalyze(
 
     // 4. Pro 체크 + lang 검증
     const installId = identity.deviceId
-    const isPro = await checkPremium(installId, env)
+    const entitlement = await checkPremium(installId, env)
+    const isPro = entitlement.isPro
     const placeId = body.placeInfo?.placeId ?? ''
     const site = body.site ?? 'google_maps'
     const lang = LANG_NAMES[body.lang || 'en'] ? body.lang || 'en' : 'en'
     const usageExempt = USAGE_EXEMPT_PLACE_IDS.has(placeId)
 
-    // 사용량은 쿠키 ID 기준, 쿠키가 없으면 installId 기준으로 센다 (lib/usage-key.ts).
-    // Pro 확인과 히스토리는 installId 그대로다.
-    const usageKey = resolveUsageKey(readUsageCookie(request.headers.get('Cookie')), installId)
+    // 사용량 키: 로그인한 Pro는 계정, 그 외는 쿠키, 쿠키가 없으면 installId (lib/usage-key.ts).
+    // 히스토리는 로그인했으면 계정 키에, 아니면 installId에 저장한다.
+    const usageKey = resolveUsageKey(
+      readUsageCookie(request.headers.get('Cookie')),
+      installId,
+      entitlement
+    )
+    const ownerKey = resolveOwnerKey(installId, entitlement.accountKey)
     // 이번 요청에서 카운트를 올린 키들 — 분석이 실패하면 전부 되돌린다
     const chargedKeys: string[] = []
     const refundUsage = async () => {
@@ -413,7 +424,7 @@ export async function handleAnalyze(
         await supabaseQuery(env, 'analysis_history', {
           method: 'POST',
           body: {
-            device_id: identity.deviceId,
+            device_id: ownerKey,
             place_id: placeId,
             place_name: body.placeInfo?.name ?? '',
             place_url: body.placeInfo?.url ?? '',

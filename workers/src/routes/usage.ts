@@ -1,8 +1,7 @@
 import type { Env } from '../index'
-import { supabaseQuery, supabaseRpc } from '../lib/supabase'
+import { supabaseQuery } from '../lib/supabase'
 import { extractIdentity } from '../lib/auth'
 import { checkPremium } from '../lib/premium'
-import { UUID_REGEX } from '../lib/validate'
 import { readUsageCookie, resolveUsageKey, resolveIpUsageKey } from '../lib/usage-key'
 
 const DEFAULT_FREE_IP_DAILY_LIMIT = 15
@@ -29,31 +28,19 @@ export async function handleUsage(
     const url = new URL(request.url)
     const installId = identity.deviceId
 
-    // 사용량은 쿠키 ID 기준, 쿠키가 없으면 installId 기준 (lib/usage-key.ts)
-    const usageKey = resolveUsageKey(readUsageCookie(request.headers.get('Cookie')), installId)
-
-    // 사용량 이관 (구매복원 시 이전 installId → 현재 installId).
-    // 쿠키로 세는 중이면 재설치해도 키가 그대로라 이관이 필요 없고, 이관하면 쿠키 키의 행이 지워질 수 있어 건너뛴다.
-    const migrateFrom = url.searchParams.get('migrate')
-    if (
-      usageKey.key === installId &&
-      migrateFrom &&
-      UUID_REGEX.test(migrateFrom) &&
-      migrateFrom !== installId
-    ) {
-      try {
-        await supabaseRpc(env, 'migrate_usage', {
-          p_old_device_id: migrateFrom,
-          p_new_device_id: installId
-        })
-      } catch {
-        /* 이관 실패해도 조회는 계속 */
-      }
-    }
-
     // Pro 체크 — Vercel /api/status (1분 캐시, refresh=true 시 캐시 무시)
     const skipCache = url.searchParams.get('refresh') === 'true'
-    const isPro = await checkPremium(installId, env, skipCache)
+    const entitlement = await checkPremium(installId, env, skipCache)
+    const isPro = entitlement.isPro
+
+    // 사용량 키: 로그인한 Pro는 계정, 그 외는 쿠키, 쿠키가 없으면 installId (lib/usage-key.ts).
+    // 구매복원 때 사용량을 옮기던 migrate 파라미터는 v0.4.0에서 없앴다 — 계정 키는 재설치해도 그대로다.
+    // 구버전 확장이 보내는 migrate 값은 무시한다.
+    const usageKey = resolveUsageKey(
+      readUsageCookie(request.headers.get('Cookie')),
+      installId,
+      entitlement
+    )
     const limit = isPro ? parseInt(env.PRO_DAILY_LIMIT, 10) : parseInt(env.FREE_DAILY_LIMIT, 10)
 
     const count = await readCount(env, usageKey.key, today)
@@ -84,7 +71,7 @@ export async function handleUsage(
         limit,
         isPro,
         remaining,
-        // 진단용: 이번 요청을 쿠키로 식별했는지 installId로 식별했는지
+        // 진단용: 이번 요청을 계정·쿠키·installId 중 무엇으로 식별했는지
         identifiedBy: usageKey.source
       }
     })
