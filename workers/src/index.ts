@@ -5,7 +5,7 @@ import { handleHistory } from './routes/history'
 import { handleCompare } from './routes/compare'
 import { isRateLimited } from './lib/rate-limit'
 import { readUsageCookie, buildUsageCookie } from './lib/usage-key'
-import { UUID_REGEX } from './lib/validate'
+import { UUID_REGEX, isServerMadeKey } from './lib/validate'
 
 export interface Env {
   GEMINI_API_KEY: string
@@ -75,7 +75,8 @@ function withUsageCookie(request: Request, response: Response): Response {
   const installId = request.headers.get('X-Device-ID')
   const id =
     readUsageCookie(request.headers.get('Cookie')) ??
-    (installId && UUID_REGEX.test(installId) ? installId : null)
+    // 서버가 만든 키(IP 키·계정 키) 모양의 값은 쿠키로 내려 주지 않는다 (요청 자체도 400으로 거부된다)
+    (installId && UUID_REGEX.test(installId) && !isServerMadeKey(installId) ? installId : null)
   if (!id) return response
   const result = new Response(response.body, response)
   result.headers.append('Set-Cookie', buildUsageCookie(id))
