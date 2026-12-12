@@ -66,8 +66,8 @@ Star ratings alone don't tell the full story. A 4.2-star restaurant might have a
 🌍 Works Everywhere
 Analyze any place on Google Maps — restaurants, cafes, hotels, attractions, shops, and more. Wherever there are reviews, this extension works.
 
-🔑 No Account Needed
-Just install and click. No sign-up, no login, no personal data collected.
+🔑 No Account Needed for Free Use
+Just install and click. The free tier needs no sign-up and no login. Pro uses Sign in with Google, so your subscription follows you after a reinstall or on another device.
 
 🤖 AI-Powered Accuracy
 Powered by Google Gemini AI, the analysis captures nuances that simple keyword counting misses — sarcasm, context, and overall sentiment.
@@ -82,8 +82,8 @@ English, Korean, Japanese, Chinese (Simplified), Chinese (Traditional), German, 
 🔒 PRIVACY
 
 Your privacy matters. This extension:
-• Does NOT collect personal information
-• Does NOT require an account or login
+• Free use does NOT require an account or login, and collects no personal information
+• Pro: you sign in with Google so your subscription is linked to your account. We store only your email address and a one-way hash of your Google account ID — not your name or profile picture
 • Does NOT track your browsing history
 • Only sends review text to our server when you click "Analyze"
 • Uses a random installation ID (not linked to your identity) for usage tracking
@@ -100,6 +100,7 @@ Full privacy policy: https://paddle-extensions-backend.vercel.app/privacy-review
 💳 Pro Annual: $49.99/year (save 30%)
 
 Pro subscriptions are managed through Paddle. Cancel anytime.
+Pro is linked to your Google account (Sign in with Google) and its 50 analyses per day are shared across your devices.
 
 
 📮 SUPPORT
@@ -107,6 +108,19 @@ Pro subscriptions are managed through Paddle. Cancel anytime.
 Have questions or feedback? Visit our support page or leave a review — we read every one.
 
 ## Changelog
+
+### v0.4.0 (December 2026)
+• Pro is now linked to your Google account: sign in
+once and Pro, your daily usage and your analysis
+history follow you after a reinstall or on another
+device
+• Sign in with Google replaces the email-based
+purchase restore. Already subscribed? Sign in from
+the popup to link your subscription
+• Pro's 50 analyses per day are now counted per
+account, shared across your devices
+• Free use is unchanged: no account needed
+• No new permissions
 
 ### v0.3.5 (December 2026)
 • Your daily usage count now carries over when you

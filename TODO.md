@@ -65,11 +65,12 @@ sandbox에서 확인한 것 (2026-12-12, 사용자 확인): 로그인, 결제, P
   - [x] Redis(Preview와 Production이 같은 저장소): `sub:acct_*` 2개와 테스트 구독의 `paddle_sub:*` 2개 삭제. `link:*`는 로그아웃으로 이미 0개였음. 백엔드 `.env.local`의 Upstash 토큰이 만료돼 있어 새 값으로 교체함
   - 다음에 sandbox 테스트를 하면 같은 종류의 키가 다시 생긴다 — 운영 반영 전에 한 번 더 확인할 것 (`sub:acct_*`, `link:*`, `usage`/`analysis_history`의 버전 자리 9 행)
 - [ ] **커밋**: review-analyzer의 미커밋 변경 커밋 (스크린샷 파일 이름 변경 `cws-3-pro.png`·`cws-4-popup.png` 등도 미커밋 상태)
-- [ ] **문서**
-  - [ ] `PRIVACY.md`, 백엔드 `public/privacy-review-analyzer.html`: Pro는 Google 로그인. 받는 정보(이름·프로필 사진·이메일)와 저장하는 정보(이메일, 계정 식별자를 되돌릴 수 없게 바꾼 값)를 구분해 적기. 용도와 삭제 방법
-  - [ ] `cws-description.txt`: "No Account Needed"·"no personal data collected" 문구를 "무료는 계정 불필요, Pro는 Google 로그인"으로, Changelog v0.4.0
-  - [ ] 두 저장소 `CLAUDE.md`: 아키텍처의 "사용량 식별", "installId 기반 결제", `usage` 행 구분(버전 자리 4 기기 / 8 IP / 9 계정), 백엔드의 KV 스키마(`link:`)와 새 API, `subscription.js` 설명
-  - [ ] 스토어 스크린샷은 다시 찍을 것 없음 (2026-12-12 확인: 스토어의 4장은 저장소의 1·2·4·5번과 같은 그림)
+- [ ] **문서** (2026-12-12 수정 완료, **미커밋 — 내용 확인 후 커밋**)
+  - [x] `PRIVACY.md`, 백엔드 `public/privacy-review-analyzer.html`: Pro는 Google 로그인. 받는 정보(이름·프로필 사진·이메일·계정 ID)와 저장하는 정보(이메일, 계정 ID의 단방향 해시)를 구분. 용도, 로그아웃·삭제 요청 방법. 두 문서 본문은 같은 내용으로 맞춤 (백엔드 쪽에 있던 "히스토리 90일 보관" 문구는 근거가 없어 "최대 20건"으로 통일)
+  - [x] `cws-description.txt`: "No Account Needed" → "No Account Needed for Free Use", Privacy 항목, Pricing에 계정 안내, Changelog v0.4.0
+  - [x] 두 저장소 `CLAUDE.md`
+  - [ ] 방침 페이지는 백엔드 `main`에 병합돼야 공개된다 — CWS 제출 전에 공개 주소에서 새 내용이 보이는지 확인
+  - [x] 스토어 스크린샷은 다시 찍을 것 없음 (2026-12-12 확인: 스토어의 4장은 저장소의 1·2·4·5번과 같은 그림)
 - [ ] **Google Cloud (프로젝트 "Place Review Analyzer")**
   - [ ] 동의 화면을 "테스트" → "프로덕션"으로 전환. **전환하지 않으면 일반 사용자는 로그인·결제를 못 한다.** 전환 시 심사 요구 여부 확인 (기본 범위만 써서 심사 없이 될 것으로 예상하나 미확인)
   - [ ] 브랜딩 메뉴에 개인정보처리방침 주소 등록
@@ -113,7 +114,7 @@ sandbox에서 확인한 것 (2026-12-12, 사용자 확인): 로그인, 결제, P
 
 ### Supabase
 - `cleanup_old_history` 트리거: INSERT 시 device당 20개 초과 자동 삭제
-- `migrate_usage` RPC: 구매복원 시 이전 installId의 오늘 사용량을 새 installId로 옮김 (아래 보류 과제의 Pro 이관 문제 참고)
+- `migrate_usage` RPC: 구매복원 시 이전 installId의 오늘 사용량을 새 installId로 옮김. v0.4.0부터 확장은 호출하지 않는다(Worker의 `migrate` 처리도 제거). 0.3.5 사용자가 사라지면 RPC 삭제 검토
 - `analysis_history.id`는 UUID 타입 (integer 아님)
 
 ### Paddle
